@@ -9,12 +9,20 @@ function sign(payload: string): string {
   return createHmac("sha256", SECRET).update(payload).digest("base64url");
 }
 
-export function createSessionToken(userId: number): string {
-  const payload = Buffer.from(JSON.stringify({ uid: userId, iat: Date.now() })).toString("base64url");
+export interface SessionData {
+  uid: number;
+  role: string;
+  supplierId: number | null;
+}
+
+export function createSessionToken(user: { id: number; role: string; supplierId: number | null }): string {
+  const payload = Buffer.from(
+    JSON.stringify({ uid: user.id, role: user.role, supplierId: user.supplierId ?? null, iat: Date.now() })
+  ).toString("base64url");
   return `${payload}.${sign(payload)}`;
 }
 
-export function verifySessionToken(token: string | undefined): number | null {
+export function verifySessionToken(token: string | undefined): SessionData | null {
   if (!token) return null;
   const [payload, sig] = token.split(".");
   if (!payload || !sig) return null;
@@ -27,7 +35,7 @@ export function verifySessionToken(token: string | undefined): number | null {
     if (typeof data.uid !== "number") return null;
     // sessions expire after 7 days
     if (Date.now() - data.iat > 7 * 24 * 3600 * 1000) return null;
-    return data.uid;
+    return { uid: data.uid, role: String(data.role || ""), supplierId: typeof data.supplierId === "number" ? data.supplierId : null };
   } catch {
     return null;
   }
@@ -35,9 +43,9 @@ export function verifySessionToken(token: string | undefined): number | null {
 
 export async function getCurrentUser() {
   const store = await cookies();
-  const uid = verifySessionToken(store.get(COOKIE)?.value);
-  if (!uid) return null;
-  return prisma.user.findUnique({ where: { id: uid } });
+  const session = verifySessionToken(store.get(COOKIE)?.value);
+  if (!session) return null;
+  return prisma.user.findUnique({ where: { id: session.uid }, include: { supplier: true } });
 }
 
 export async function requireUser() {

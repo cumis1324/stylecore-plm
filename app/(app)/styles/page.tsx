@@ -40,7 +40,13 @@ export default async function StylesPage({
       <PageHeader
         title="Styles"
         subtitle={`${styles.length} style(s) — product master data across all seasons.`}
-        action={<PrimaryLink href="/styles/new">+ New style</PrimaryLink>}
+        action={
+          <div className="flex gap-2">
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- file download */}
+            <a href="/api/export/styles" className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Export CSV</a>
+            <PrimaryLink href="/styles/new">+ New style</PrimaryLink>
+          </div>
+        }
       />
 
       <Card className="mb-5 p-4">

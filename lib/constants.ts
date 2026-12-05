@@ -61,6 +61,49 @@ export const SAMPLE_STATUS_LABELS: Record<string, string> = {
   REJECTED: "Rejected",
 };
 
+export const RFQ_STATUSES = ["OPEN", "QUOTES_RECEIVED", "AWARDED", "CLOSED"] as const;
+export const RFQ_STATUS_LABELS: Record<string, string> = {
+  OPEN: "Open",
+  QUOTES_RECEIVED: "Quotes Received",
+  AWARDED: "Awarded",
+  CLOSED: "Closed",
+};
+
+export const QUOTE_STATUSES = ["SUBMITTED", "AWARDED", "REJECTED"] as const;
+
+export const APPROVAL_ENTITY_TYPES = ["STYLE", "TECHPACK", "SAMPLE", "COSTSCENARIO"] as const;
+export const APPROVAL_ENTITY_LABELS: Record<string, string> = {
+  STYLE: "Style",
+  TECHPACK: "Tech Pack",
+  SAMPLE: "Sample",
+  COSTSCENARIO: "Cost Scenario",
+};
+export const APPROVAL_STATUSES = ["PENDING", "APPROVED", "REJECTED"] as const;
+
+export const QUALITY_TYPES = ["LAB_DIP", "STRIKE_OFF", "TEST_REPORT", "INSPECTION", "CAPA"] as const;
+export const QUALITY_TYPE_LABELS: Record<string, string> = {
+  LAB_DIP: "Lab Dip",
+  STRIKE_OFF: "Strike-Off",
+  TEST_REPORT: "Test Report",
+  INSPECTION: "Inspection",
+  CAPA: "CAPA",
+};
+export const QUALITY_STATUSES = ["PENDING", "SUBMITTED", "IN_PROGRESS", "APPROVED", "REJECTED", "CLOSED"] as const;
+export const QUALITY_RESULTS = ["PENDING", "PASS", "FAIL"] as const;
+
+export const PO_STATUSES = ["ISSUED", "IN_PRODUCTION", "QC", "SHIPPED", "DELIVERED", "CANCELLED"] as const;
+export const PO_STATUS_LABELS: Record<string, string> = {
+  ISSUED: "Issued",
+  IN_PRODUCTION: "In Production",
+  QC: "QC",
+  SHIPPED: "Shipped",
+  DELIVERED: "Delivered",
+  CANCELLED: "Cancelled",
+};
+export const WIP_STAGES = ["Fabric booked", "Cutting", "Sewing", "Washing / Finishing", "QC", "Packing"] as const;
+
+export const SIZE_RUN = ["XS", "S", "M", "L", "XL"] as const;
+
 export const MILESTONE_STATUSES = ["PENDING", "IN_PROGRESS", "DONE"] as const;
 export const MILESTONE_STATUS_LABELS: Record<string, string> = {
   PENDING: "Pending",

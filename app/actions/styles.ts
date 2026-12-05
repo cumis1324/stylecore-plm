@@ -74,6 +74,33 @@ export async function deleteStyleAction(formData: FormData) {
   redirect("/styles");
 }
 
+/** Bump the BOM version of a style and store a JSON snapshot of its lines. */
+async function snapshotBom(styleId: number, userId: number, note: string) {
+  const style = await prisma.style.update({
+    where: { id: styleId },
+    data: { bomVersion: { increment: 1 } },
+    include: { bomLines: { include: { material: true } } },
+  });
+  await prisma.versionHistory.create({
+    data: {
+      entityType: "BOM",
+      entityId: styleId,
+      styleId,
+      version: style.bomVersion,
+      snapshot: JSON.stringify(
+        style.bomLines.map((l) => ({
+          material: l.material.code, placement: l.placement, quantity: l.quantity,
+          unit: l.unit, unitPrice: l.unitPrice, colorScope: l.colorScope,
+          sizeScope: l.sizeScope, wastePct: l.wastePct,
+        }))
+      ),
+      note,
+      userId,
+    },
+  });
+  return style.bomVersion;
+}
+
 export async function addBomLineAction(formData: FormData) {
   const user = await requireUser();
   const styleId = Number(formData.get("styleId"));
@@ -86,13 +113,17 @@ export async function addBomLineAction(formData: FormData) {
       styleId,
       materialId,
       placement: String(formData.get("placement") || "").trim(),
+      colorScope: String(formData.get("colorScope") || "ALL").trim() || "ALL",
+      sizeScope: String(formData.get("sizeScope") || "ALL").trim() || "ALL",
+      wastePct: parseFloat(String(formData.get("wastePct") || "0")) || 0,
       quantity: parseFloat(String(formData.get("quantity") || "1")) || 1,
       unit: material.unit,
       unitPrice: priceOverride ? parseFloat(priceOverride) : material.unitPrice,
       notes: String(formData.get("notes") || "").trim(),
     },
   });
-  await logActivity(styleId, user.id, "BOM_UPDATED", `BOM line added: ${material.name}`);
+  const v = await snapshotBom(styleId, user.id, `BOM line added: ${material.name}`);
+  await logActivity(styleId, user.id, "BOM_UPDATED", `BOM line added: ${material.name} (BOM v${v})`);
   revalidatePath(`/styles/${styleId}`);
   revalidatePath(`/styles/${styleId}/techpack`);
 }
@@ -103,7 +134,8 @@ export async function deleteBomLineAction(formData: FormData) {
   const line = await prisma.bomLine.findUnique({ where: { id }, include: { material: true } });
   if (!line) return;
   await prisma.bomLine.delete({ where: { id } });
-  await logActivity(line.styleId, user.id, "BOM_UPDATED", `BOM line removed: ${line.material.name}`);
+  const v = await snapshotBom(line.styleId, user.id, `BOM line removed: ${line.material.name}`);
+  await logActivity(line.styleId, user.id, "BOM_UPDATED", `BOM line removed: ${line.material.name} (BOM v${v})`);
   revalidatePath(`/styles/${line.styleId}`);
   revalidatePath(`/styles/${line.styleId}/techpack`);
 }
@@ -123,10 +155,11 @@ export async function updateTechPackAction(formData: FormData) {
   const styleId = Number(formData.get("styleId"));
   const construction = String(formData.get("construction") || "").trim();
   const careInstructions = String(formData.get("careInstructions") || "").trim();
+  const existingTp = await prisma.techPack.findUnique({ where: { styleId } });
   const tp = await prisma.techPack.upsert({
     where: { styleId },
-    create: { styleId, construction, careInstructions },
-    update: { construction, careInstructions },
+    create: { styleId, construction, careInstructions, version: 1 },
+    update: { construction, careInstructions, version: { increment: 1 } },
   });
   // measurements: rows submitted as point[], sizeS[], sizeM[], sizeL[], tolerance[]
   const points = formData.getAll("point").map(String);
@@ -148,7 +181,21 @@ export async function updateTechPackAction(formData: FormData) {
       },
     });
   }
-  await logActivity(styleId, user.id, "TECHPACK_UPDATED", "Tech pack specs / measurements updated");
+  if (existingTp) {
+    const saved = await prisma.measurement.findMany({ where: { techPackId: tp.id } });
+    await prisma.versionHistory.create({
+      data: {
+        entityType: "TECHPACK",
+        entityId: tp.id,
+        styleId,
+        version: tp.version,
+        snapshot: JSON.stringify({ construction, careInstructions, measurements: saved }),
+        note: "Tech pack saved from editor",
+        userId: user.id,
+      },
+    });
+  }
+  await logActivity(styleId, user.id, "TECHPACK_UPDATED", `Tech pack updated (v${tp.version})`);
   revalidatePath(`/styles/${styleId}/techpack`);
   redirect(`/styles/${styleId}/techpack`);
 }

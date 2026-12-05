@@ -16,6 +16,18 @@ async function main() {
   await prisma.techPack.deleteMany();
   await prisma.milestone.deleteMany();
   await prisma.sample.deleteMany();
+  await prisma.versionHistory.deleteMany();
+  await prisma.approval.deleteMany();
+  await prisma.rfqQuote.deleteMany();
+  await prisma.rfq.deleteMany();
+  await prisma.costScenario.deleteMany();
+  await prisma.qualityItem.deleteMany();
+  await prisma.wipUpdate.deleteMany();
+  await prisma.purchaseOrder.deleteMany();
+  await prisma.linePlan.deleteMany();
+  await prisma.variant.deleteMany();
+  await prisma.styleColor.deleteMany();
+  await prisma.styleSize.deleteMany();
   await prisma.bomLine.deleteMany();
   await prisma.style.deleteMany();
   await prisma.material.deleteMany();
@@ -65,6 +77,9 @@ async function main() {
       notes: "Premium denim mill and laundry. Laser + ozone wash capability.",
     },
   });
+
+  // link the supplier-role demo user to PT Garment Indo Prima (vendor portal)
+  await prisma.user.update({ where: { id: supplierUser.id }, data: { supplierId: supJakarta.id } });
 
   const materialsData = [
     { code: "FAB-1001", name: "Silk Crepe de Chine 16mm", type: "Fabric", composition: "100% Silk", color: "Ivory", unit: "m", unitPrice: 18.5, supplierId: supJakarta.id },
@@ -220,6 +235,198 @@ async function main() {
     await prisma.activity.create({ data: { styleId: styles[styleNo].id, userId, action, detail } });
   }
 
+  /* ================= V2 data ================= */
+
+  // --- Variants & SKU matrix for every style ---
+  const styleColors = {
+    "AN-2601": [["Ivory", "IVR", "#F3EDE2"], ["Black", "BLK", "#1B1B1B"], ["Burgundy", "BRG", "#6E1423"]],
+    "AN-2602": [["Navy", "NVY", "#1F2A44"], ["Charcoal", "CHR", "#3A3A3A"]],
+    "SB-2603": [["White", "WHT", "#FFFFFF"], ["Sky Blue", "SKY", "#A8C8E8"], ["Sand", "SND", "#D9C7A7"]],
+    "NL-2604": [["Charcoal", "CHR", "#3A3A3A"], ["Oatmeal", "OAT", "#D8CDBB"]],
+    "NL-2605": [["Indigo", "IND", "#2C3E6B"], ["Washed Black", "WBK", "#2E2E2E"]],
+    "SB-2606": [["Sage", "SGE", "#A3B18A"], ["Black", "BLK", "#1B1B1B"]],
+    "SB-2607": [["Heather Grey", "HGY", "#9AA0A6"], ["White", "WHT", "#FFFFFF"]],
+    "AN-2608": [["Black", "BLK", "#1B1B1B"], ["Champagne", "CHM", "#E6D3A3"]],
+    "NL-2609": [["Sage", "SGE", "#A3B18A"], ["Navy", "NVY", "#1F2A44"]],
+  };
+  const defaultSizes = ["XS", "S", "M", "L", "XL"];
+  for (const [styleNo, colors] of Object.entries(styleColors)) {
+    const st = styles[styleNo];
+    const sizeRows = [];
+    for (let i = 0; i < defaultSizes.length; i++) {
+      sizeRows.push(await prisma.styleSize.create({ data: { styleId: st.id, label: defaultSizes[i], sortOrder: i } }));
+    }
+    for (const [name, code, hex] of colors) {
+      const color = await prisma.styleColor.create({ data: { styleId: st.id, name, code, hex } });
+      for (const size of sizeRows) {
+        await prisma.variant.create({
+          data: { styleId: st.id, colorId: color.id, sizeId: size.id, sku: `${styleNo}-${code}-${size.label}` },
+        });
+      }
+    }
+  }
+
+  // --- BOM v2: waste % by material type + one color-scoped line ---
+  const allLines = await prisma.bomLine.findMany({ include: { material: true } });
+  for (const l of allLines) {
+    const waste = l.material.type === "Fabric" ? 5 : l.material.type === "Trim" ? 2 : 1;
+    await prisma.bomLine.update({ where: { id: l.id }, data: { wastePct: waste } });
+  }
+  const silkShell = allLines.find((l) => l.styleId === styles["AN-2601"].id && l.material.code === "FAB-1001");
+  if (silkShell) {
+    await prisma.bomLine.update({ where: { id: silkShell.id }, data: { colorScope: "IVR" } });
+  }
+  const bomCostInclWaste = async (styleId) => {
+    const lines = await prisma.bomLine.findMany({ where: { styleId } });
+    return lines.reduce((s, l) => s + l.quantity * l.unitPrice * (1 + l.wastePct / 100), 0);
+  };
+
+  // --- Costing scenarios ---
+  const an2602Mat = await bomCostInclWaste(styles["AN-2602"].id);
+  await prisma.costScenario.create({
+    data: {
+      styleId: styles["AN-2602"].id, name: "Jakarta FOB — PT Garment Indo Prima", supplierId: supJakarta.id,
+      materialCost: an2602Mat, laborCost: 22, overheadCost: 8.5, freightCost: 3.2, dutyPct: 12, marginPct: 55,
+      notes: "FOB Jakarta, sea freight to Rotterdam, EU duty 12%.",
+    },
+  });
+  await prisma.costScenario.create({
+    data: {
+      styleId: styles["AN-2602"].id, name: "Istanbul DDP — Istanbul Denim Works", supplierId: supIstanbul.id,
+      materialCost: an2602Mat * 1.06, laborCost: 26.5, overheadCost: 9.4, freightCost: 1.8, dutyPct: 0, marginPct: 55,
+      notes: "DDP warehouse, duty-free under EU–TR customs union; higher labor.",
+    },
+  });
+  const nl2609Mat = await bomCostInclWaste(styles["NL-2609"].id);
+  await prisma.costScenario.create({
+    data: {
+      styleId: styles["NL-2609"].id, name: "Dhaka FOB — round 2", supplierId: supDhaka.id,
+      materialCost: nl2609Mat, laborCost: 12.6, overheadCost: 5.1, freightCost: 2.6, dutyPct: 12, marginPct: 52,
+      notes: "Costing round 2 target — factory asked to hold round-1 pricing.",
+    },
+  });
+
+  // --- RFQ with 3 quotes on AN-2602 ---
+  const rfq = await prisma.rfq.create({
+    data: {
+      code: "RFQ-0001", styleId: styles["AN-2602"].id,
+      title: "AW26 blazer bulk costing — 3 factories", status: "QUOTES_RECEIVED",
+      dueDate: d(10), notes: "Target 1,200 units across 2 colorways. Quotes must include half-canvas construction.",
+    },
+  });
+  await prisma.rfqQuote.create({ data: { rfqId: rfq.id, supplierId: supJakarta.id, unitPrice: 88.4, moq: 600, leadTimeDays: 60, notes: "Half-canvas included; MOP buttons included.", status: "SUBMITTED" } });
+  await prisma.rfqQuote.create({ data: { rfqId: rfq.id, supplierId: supIstanbul.id, unitPrice: 97.9, moq: 500, leadTimeDays: 45, notes: "Faster lead time; price valid 30 days.", status: "SUBMITTED" } });
+  await prisma.rfqQuote.create({ data: { rfqId: rfq.id, supplierId: supDhaka.id, unitPrice: 84.75, moq: 1000, leadTimeDays: 75, notes: "Best price; tailoring line is new — audit required before award.", status: "SUBMITTED" } });
+  const rfq2 = await prisma.rfq.create({
+    data: {
+      code: "RFQ-0002", styleId: styles["NL-2609"].id,
+      title: "Gilet quilting + make — round 2", status: "OPEN",
+      dueDate: d(16), notes: "Recycled fill supplied by Dhaka Knit; quote make + quilting only.",
+    },
+  });
+  await prisma.rfqQuote.create({ data: { rfqId: rfq2.id, supplierId: supDhaka.id, unitPrice: 26.3, moq: 800, leadTimeDays: 50, notes: "Quilting in-house.", status: "SUBMITTED" } });
+  await prisma.rfq.update({ where: { id: rfq2.id }, data: { status: "QUOTES_RECEIVED" } });
+
+  // --- Approvals in mixed states ---
+  await prisma.approval.create({
+    data: {
+      entityType: "SAMPLE", entityId: 1, entityLabel: "AN-2601 Proto sample", styleId: styles["AN-2601"].id,
+      title: "Proto sample sign-off — AN-2601", steps: "Design review → Fit check → Final sign-off",
+      approverRole: "DESIGNER", status: "APPROVED", comment: "Approved with strap length -1cm noted for fit sample.",
+      requestedById: designer.id, decidedById: designer.id, decidedAt: d(-38),
+    },
+  });
+  await prisma.approval.create({
+    data: {
+      entityType: "TECHPACK", entityId: tp1.id, entityLabel: "AN-2601 Tech Pack v1", styleId: styles["AN-2601"].id,
+      title: "Tech pack release for PP sample", steps: "Designer check → Merchandiser check",
+      approverRole: "MERCHANDISER", status: "PENDING",
+      requestedById: designer.id,
+    },
+  });
+  await prisma.approval.create({
+    data: {
+      entityType: "COSTSCENARIO", entityId: 1, entityLabel: "AN-2602 Jakarta FOB scenario", styleId: styles["AN-2602"].id,
+      title: "Costing approval — AN-2602 round 2", steps: "Costing review → Margin check → Final approval",
+      approverRole: "ADMIN", status: "PENDING",
+      requestedById: merch.id,
+    },
+  });
+  await prisma.approval.create({
+    data: {
+      entityType: "STYLE", entityId: styles["NL-2605"].id, entityLabel: "NL-2605 Wide-Leg Stretch Jean", styleId: styles["NL-2605"].id,
+      title: "Fit revision approval — NL-2605", steps: "Pattern revision → Fit sample remake",
+      approverRole: "DESIGNER", status: "REJECTED", comment: "Rise still 0.5cm high on paper pattern — correct before remake.",
+      requestedById: merch.id, decidedById: designer.id, decidedAt: d(-5),
+    },
+  });
+
+  // --- Quality & compliance items ---
+  const qualityData = [
+    ["LAB_DIP", "Lab dip round 2 — Sage ripstop", "SB-2606", supDhaka.id, "SUBMITTED", "PENDING", 4, "Pantone 16-0225 TCX match required under D65."],
+    ["LAB_DIP", "Lab dip — Burgundy silk crepe", "AN-2601", supJakarta.id, "APPROVED", "PASS", -12, "Shade approved, slight metamerism acceptable."],
+    ["STRIKE_OFF", "Strike-off — quilting diamond pattern", "NL-2609", supDhaka.id, "IN_PROGRESS", "PENDING", 6, "Two diamond sizes submitted; 8cm selected pending final check."],
+    ["TEST_REPORT", "Colorfastness & shrinkage test — Merino jersey", "NL-2604", supDhaka.id, "PENDING", "PENDING", 14, "ISO 105-C06 wash fastness + dimensional stability, SGS Dhaka."],
+    ["TEST_REPORT", "Seam strength test — Stretch denim", "NL-2605", supIstanbul.id, "APPROVED", "FAIL", -9, "Seat seam failed at 180N (spec 220N). CAPA opened."],
+    ["INSPECTION", "Inline inspection — SB-2603 bulk production", "SB-2603", supJakarta.id, "IN_PROGRESS", "PENDING", -2, "AQL 2.5, 40% of order produced at inspection date."],
+    ["INSPECTION", "Final inspection — SB-2607 rib tank", "SB-2607", supDhaka.id, "CLOSED", "PASS", -29, "Passed AQL 1.5. Shipment released."],
+    ["CAPA", "CAPA-01 — Denim seam strength failure", "NL-2605", supIstanbul.id, "IN_PROGRESS", "PENDING", 12, "Root cause: stitch density 7/cm vs spec 9/cm. Factory to recalibrate and re-test."],
+  ];
+  for (const [type, title, styleNo, supplierId, status, result, dueOffset, comments] of qualityData) {
+    await prisma.qualityItem.create({
+      data: { type, title, styleId: styles[styleNo].id, supplierId, status, result, dueDate: d(dueOffset), comments },
+    });
+  }
+
+  // --- Purchase orders with WIP ---
+  const poData = [
+    ["PO-2601", "SB-2603", supJakarta.id, "XS:200, S:600, M:900, L:600, XL:200", 14.6, "IN_PRODUCTION", -8, 20, "FOB Jakarta, vessel booking confirmed.",
+      [["Fabric booked", 100, "Poplin + buttons in house."], ["Cutting", 100, "All markers cut."], ["Sewing", 62, "Line 3 running, output on plan."]]],
+    ["PO-2602", "SB-2607", supDhaka.id, "XS:300, S:800, M:1200, L:800, XL:400", 6.9, "DELIVERED", -60, -28, "Delivered to DC, GRN posted.",
+      [["Fabric booked", 100, ""], ["Sewing", 100, ""], ["Packing", 100, "Cartons labelled per DC spec."]]],
+    ["PO-2603", "NL-2605", supIstanbul.id, "XS:150, S:400, M:600, L:400, XL:150", 24.8, "ISSUED", 20, 38, "Pending fit revision approval before cutting.",
+      []],
+    ["PO-2604", "AN-2601", supJakarta.id, "XS:100, S:250, M:350, L:250, XL:100", 38.5, "QC", 5, 45, "Silk handled with white-glove QC.",
+      [["Fabric booked", 100, "Silk crepe received, shade checked."], ["Sewing", 95, "Final 40 pcs on line."], ["QC", 40, "Inline QC in progress, 2% minor defects."]]],
+  ];
+  for (const [poNumber, styleNo, supplierId, breakdown, unitPrice, status, exOffset, shipOffset, notes, wips] of poData) {
+    const qty = breakdown.split(",").reduce((s, p) => s + parseInt(p.split(":")[1] || "0", 10), 0);
+    const po = await prisma.purchaseOrder.create({
+      data: {
+        poNumber, styleId: styles[styleNo].id, supplierId, quantity: qty, sizeBreakdown: breakdown,
+        unitPrice, status, exFactoryDate: d(exOffset), shipDate: d(shipOffset), notes,
+      },
+    });
+    for (const [stage, pct, note] of wips) {
+      await prisma.wipUpdate.create({ data: { poId: po.id, stage, pctComplete: pct, note } });
+    }
+  }
+
+  // --- Line plans AW26 per brand (+ SS26 context) ---
+  await prisma.linePlan.create({ data: { season: "AW26", brand: "ATELIER NOIR", targetStyles: 4, targetUnits: 4000, budget: 220000, notes: "Tailoring-led season; blazer is the margin driver." } });
+  await prisma.linePlan.create({ data: { season: "AW26", brand: "STUDIO BASICS", targetStyles: 3, targetUnits: 6000, budget: 150000, notes: "Outerwear concept to be confirmed at range review." } });
+  await prisma.linePlan.create({ data: { season: "AW26", brand: "NORDLYS", targetStyles: 4, targetUnits: 5000, budget: 180000, notes: "Knitwear + outerwear; gilet costing round 2 critical." } });
+  await prisma.linePlan.create({ data: { season: "SS26", brand: "ATELIER NOIR", targetStyles: 5, targetUnits: 4500, budget: 200000, notes: "Silk dress is the hero piece for drop 1." } });
+  await prisma.linePlan.create({ data: { season: "SS26", brand: "STUDIO BASICS", targetStyles: 4, targetUnits: 9000, budget: 160000, notes: "Core replenishment focus." } });
+  await prisma.linePlan.create({ data: { season: "SS26", brand: "NORDLYS", targetStyles: 3, targetUnits: 3000, budget: 110000, notes: "Denim capsule." } });
+
+  // --- Initial version-history snapshots ---
+  await prisma.versionHistory.create({
+    data: {
+      entityType: "TECHPACK", entityId: tp1.id, styleId: styles["AN-2601"].id, version: 1,
+      snapshot: JSON.stringify({ construction: tp1.construction, careInstructions: tp1.careInstructions }),
+      note: "Initial tech pack issue", userId: designer.id,
+    },
+  });
+  const an2601Lines = await prisma.bomLine.findMany({ where: { styleId: styles["AN-2601"].id }, include: { material: true } });
+  await prisma.versionHistory.create({
+    data: {
+      entityType: "BOM", entityId: styles["AN-2601"].id, styleId: styles["AN-2601"].id, version: 1,
+      snapshot: JSON.stringify(an2601Lines.map((l) => ({ material: l.material.code, quantity: l.quantity, unitPrice: l.unitPrice, wastePct: l.wastePct }))),
+      note: "Initial BOM with waste allowances", userId: merch.id,
+    },
+  });
+
   console.log("Seed complete:");
   console.log(" users:", await prisma.user.count());
   console.log(" suppliers:", await prisma.supplier.count());
@@ -228,6 +435,14 @@ async function main() {
   console.log(" bomLines:", await prisma.bomLine.count());
   console.log(" samples:", await prisma.sample.count());
   console.log(" milestones:", await prisma.milestone.count());
+  console.log(" variants:", await prisma.variant.count());
+  console.log(" costScenarios:", await prisma.costScenario.count());
+  console.log(" rfqs:", await prisma.rfq.count(), "quotes:", await prisma.rfqQuote.count());
+  console.log(" approvals:", await prisma.approval.count());
+  console.log(" qualityItems:", await prisma.qualityItem.count());
+  console.log(" purchaseOrders:", await prisma.purchaseOrder.count(), "wip:", await prisma.wipUpdate.count());
+  console.log(" linePlans:", await prisma.linePlan.count());
+  console.log(" versionHistory:", await prisma.versionHistory.count());
 }
 
 main()

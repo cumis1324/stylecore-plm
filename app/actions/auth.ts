@@ -15,14 +15,14 @@ export async function loginAction(formData: FormData) {
     redirect("/login?error=Invalid+email+or+password");
   }
   const store = await cookies();
-  store.set(SESSION_COOKIE, createSessionToken(user.id), {
+  store.set(SESSION_COOKIE, createSessionToken(user), {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
     maxAge: 7 * 24 * 3600,
   });
   await logActivity(null, user.id, "LOGIN", `${user.name} signed in`);
-  redirect("/");
+  redirect(user.role === "SUPPLIER" ? "/portal" : "/");
 }
 
 export async function logoutAction() {

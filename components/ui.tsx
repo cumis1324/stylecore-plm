@@ -35,6 +35,17 @@ export function StatusBadge({ status }: { status: string }) {
     IN_PROGRESS: { tone: "amber", label: "In Progress" },
     DONE: { tone: "green", label: "Done" },
     OVERDUE: { tone: "red", label: "Overdue" },
+    OPEN: { tone: "blue", label: "Open" },
+    QUOTES_RECEIVED: { tone: "violet", label: "Quotes Received" },
+    AWARDED: { tone: "green", label: "Awarded" },
+    CLOSED: { tone: "slate", label: "Closed" },
+    SUBMITTED: { tone: "blue", label: "Submitted" },
+    ISSUED: { tone: "slate", label: "Issued" },
+    QC: { tone: "amber", label: "QC" },
+    DELIVERED: { tone: "green", label: "Delivered" },
+    CANCELLED: { tone: "red", label: "Cancelled" },
+    PASS: { tone: "green", label: "Pass" },
+    FAIL: { tone: "red", label: "Fail" },
   };
   const m = map[status] ?? { tone: "slate", label: status };
   return <Badge tone={m.tone}>{m.label}</Badge>;
@@ -44,7 +55,7 @@ export function PageHeader({
   title, subtitle, action,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   action?: ReactNode;
 }) {
   return (

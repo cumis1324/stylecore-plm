@@ -1,16 +1,25 @@
 import Link from "next/link";
 import { logoutAction } from "@/app/actions/auth";
 
-const NAV = [
+const STAFF_NAV = [
   { href: "/", label: "Dashboard", icon: "▦" },
   { href: "/styles", label: "Styles", icon: "✂" },
   { href: "/materials", label: "Material Library", icon: "▤" },
   { href: "/samples", label: "Samples", icon: "✎" },
+  { href: "/rfqs", label: "RFQs & Costing", icon: "✉" },
+  { href: "/quality", label: "Quality & Compliance", icon: "✓" },
+  { href: "/orders", label: "Purchase Orders", icon: "▣" },
+  { href: "/line-plan", label: "Line Plan", icon: "▥" },
   { href: "/suppliers", label: "Suppliers", icon: "⚑" },
   { href: "/calendar", label: "Critical Path", icon: "◷" },
 ];
 
+const SUPPLIER_NAV = [
+  { href: "/portal", label: "Vendor Portal", icon: "▦" },
+];
+
 export default function Sidebar({ user }: { user: { name: string; email: string; role: string } }) {
+  const nav = user.role === "SUPPLIER" ? SUPPLIER_NAV : STAFF_NAV;
   return (
     <aside className="print:hidden fixed inset-y-0 left-0 z-20 flex w-60 flex-col bg-slate-900 text-slate-200">
       <div className="flex items-center gap-2.5 px-5 pb-2 pt-6">
@@ -23,7 +32,7 @@ export default function Sidebar({ user }: { user: { name: string; email: string;
         </div>
       </div>
       <nav className="mt-6 flex-1 space-y-1 px-3">
-        {NAV.map((item) => (
+        {nav.map((item) => (
           <Link
             key={item.href}
             href={item.href}

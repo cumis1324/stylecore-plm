@@ -36,8 +36,8 @@ export default async function TechPackPage({ params }: { params: Promise<{ id: s
     <div>
       <div className="print:hidden">
         <PageHeader
-          title={`Tech Pack — ${style.styleNumber}`}
-          subtitle="Specification sheet for sampling and production. Use Print / Save as PDF to share with suppliers."
+          title={`Tech Pack — ${style.styleNumber} · v${tp?.version ?? 1}`}
+          subtitle="Specification sheet for sampling and production. Every save increments the version and stores a snapshot. Use Print / Save as PDF to share with suppliers."
           action={<PrintButton />}
         />
       </div>
@@ -185,7 +185,12 @@ export default async function TechPackPage({ params }: { params: Promise<{ id: s
         </form>
       </Card>
 
-      <Link href={`/styles/${style.id}`} className="print:hidden mt-4 inline-block text-sm text-slate-500 hover:text-slate-800">
+      <p className="print:hidden mt-4 text-xs text-slate-400">
+        Version history for this tech pack (v{tp?.version ?? 1}) and the style BOM is listed on the{" "}
+        <Link href={`/styles/${style.id}`} className="text-indigo-600 hover:underline">style detail page</Link> — snapshots are stored on every save.
+      </p>
+
+      <Link href={`/styles/${style.id}`} className="print:hidden mt-2 inline-block text-sm text-slate-500 hover:text-slate-800">
         ← Back to style
       </Link>
     </div>

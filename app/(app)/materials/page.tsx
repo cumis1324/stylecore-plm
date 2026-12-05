@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { createMaterialAction, updateMaterialAction, deleteMaterialAction } from "@/app/actions/materials";
+import { importMaterialsAction } from "@/app/actions/imports";
 import { MATERIAL_TYPES, money } from "@/lib/constants";
 import { Badge, Card, Field, PageHeader, inputCls } from "@/components/ui";
 
@@ -59,9 +60,9 @@ function MaterialFields({ suppliers, material }: {
 export default async function MaterialsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; type?: string; edit?: string; error?: string }>;
+  searchParams: Promise<{ q?: string; type?: string; edit?: string; error?: string; importReport?: string; importError?: string }>;
 }) {
-  const { q = "", type = "", edit = "", error = "" } = await searchParams;
+  const { q = "", type = "", edit = "", error = "", importReport = "", importError = "" } = await searchParams;
   const [materials, suppliers] = await Promise.all([
     prisma.material.findMany({
       where: {
@@ -79,10 +80,36 @@ export default async function MaterialsPage({
 
   return (
     <div>
-      <PageHeader title="Material & Color Library" subtitle={`${materials.length} material(s) — fabrics, trims, labels and packaging used across all BOMs.`} />
+      <PageHeader
+        title="Material & Color Library"
+        subtitle={`${materials.length} material(s) — fabrics, trims, labels and packaging used across all BOMs.`}
+        action={
+          <div className="flex gap-2">
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- file download */}
+            <a href="/api/export/materials" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Export CSV</a>
+          </div>
+        }
+      />
       {error && (
         <div className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-inset ring-rose-200">{error}</div>
       )}
+      {importError && (
+        <div className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-inset ring-rose-200">Import failed: {importError}</div>
+      )}
+      {importReport && (
+        <div className="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700 ring-1 ring-inset ring-emerald-200">{importReport}</div>
+      )}
+      <Card className="mb-6 p-5">
+        <h2 className="mb-1 text-sm font-semibold text-slate-900">Import materials from CSV</h2>
+        <p className="mb-3 text-xs text-slate-500">
+          Header row required: <span className="font-mono">code,name,type,composition,color,unit,unitPrice,supplierId</span> (supplierId optional).
+          Existing codes are updated in place; a validation report is shown after import.
+        </p>
+        <form action={importMaterialsAction} className="flex flex-wrap items-center gap-3">
+          <input name="file" type="file" accept=".csv,text/csv" required className="text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3.5 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-slate-700" />
+          <button type="submit" className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">Import CSV</button>
+        </form>
+      </Card>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className="h-fit p-5">
