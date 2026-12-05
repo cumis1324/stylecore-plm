@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { requirePermission } from "@/lib/permissions";
 import { updateStyleAction, deleteStyleAction } from "@/app/actions/styles";
 import StyleForm from "@/components/StyleForm";
 import { Card, PageHeader } from "@/components/ui";
@@ -10,8 +11,9 @@ export const metadata: Metadata = { title: "Edit style" };
 export const dynamic = "force-dynamic";
 
 export default async function EditStylePage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requirePermission("STYLES", "EDIT");
   const { id } = await params;
-  const style = await prisma.style.findUnique({ where: { id: Number(id) } });
+  const style = await prisma.style.findFirst({ where: { id: Number(id), orgId: user.orgId } });
   if (!style) notFound();
   return (
     <div className="max-w-3xl">

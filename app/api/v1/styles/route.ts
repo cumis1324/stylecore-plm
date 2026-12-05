@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkApiKey, pagination, pageMeta } from "@/lib/api";
-import { styleJson } from "@/lib/apiv1";
+import { styleJson, getApiOrg } from "@/lib/apiv1";
 
 export const dynamic = "force-dynamic";
 
@@ -10,10 +10,13 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const { limit, offset } = pagination(url);
   const status = url.searchParams.get("status") || undefined;
+  const org = await getApiOrg();
+  if (!org) return NextResponse.json({ error: "No organization configured for API" }, { status: 404 });
+  const where = { orgId: org.id, ...(status ? { status } : {}) };
   const [total, styles] = await Promise.all([
-    prisma.style.count({ where: status ? { status } : {} }),
+    prisma.style.count({ where }),
     prisma.style.findMany({
-      where: status ? { status } : {},
+      where,
       include: { bomLines: true },
       orderBy: { styleNumber: "asc" },
       take: limit,
@@ -36,7 +39,11 @@ export async function POST(request: Request) {
   if (!styleNumber || !name) {
     return NextResponse.json({ error: "styleNumber and name are required" }, { status: 422 });
   }
-  const exists = await prisma.style.findUnique({ where: { styleNumber } });
+  const org = await getApiOrg();
+  if (!org) return NextResponse.json({ error: "No organization configured for API" }, { status: 404 });
+  const exists = await prisma.style.findUnique({
+    where: { orgId_styleNumber: { orgId: org.id, styleNumber } },
+  });
   if (exists) return NextResponse.json({ error: `Style ${styleNumber} already exists` }, { status: 409 });
   const num = (v: unknown) => {
     const n = typeof v === "number" ? v : parseFloat(String(v ?? ""));
@@ -44,6 +51,7 @@ export async function POST(request: Request) {
   };
   const style = await prisma.style.create({
     data: {
+      orgId: org.id,
       styleNumber,
       name,
       brand: String(body.brand || "ATELIER NOIR"),

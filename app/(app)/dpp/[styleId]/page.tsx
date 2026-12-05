@@ -8,20 +8,25 @@ import { fmtDate, money } from "@/lib/constants";
 import { bomTotal } from "@/lib/activity";
 import { compositionBreakdown, styleSustainability } from "@/lib/sustainability";
 import { Badge, Card, PageHeader } from "@/components/ui";
+import { getCurrentUser } from "@/lib/auth";
+import { requirePermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ styleId: string }> }): Promise<Metadata> {
   const { styleId } = await params;
-  const style = await prisma.style.findUnique({ where: { id: Number(styleId) } });
+  const user = await getCurrentUser();
+  if (!user) return { title: "Digital Product Passport" };
+  const style = await prisma.style.findFirst({ where: { id: Number(styleId), orgId: user.orgId } });
   return { title: style ? `DPP — ${style.styleNumber}` : "Digital Product Passport" };
 }
 
 export default async function DppPage({ params }: { params: Promise<{ styleId: string }> }) {
+  const user = await requirePermission("STYLES", "VIEW");
   const { styleId } = await params;
   const id = Number(styleId);
-  const style = await prisma.style.findUnique({
-    where: { id },
+  const style = await prisma.style.findFirst({
+    where: { id, orgId: user.orgId },
     include: {
       bomLines: { include: { material: { include: { supplier: true } } }, orderBy: { createdAt: "asc" } },
       techPack: true,

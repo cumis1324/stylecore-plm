@@ -4,12 +4,16 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { assertPermission } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
 import { notifyRoles } from "@/lib/notify";
 
 export async function createSampleAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "SAMPLES", "EDIT");
   const styleId = Number(formData.get("styleId"));
+  const style = await prisma.style.findFirst({ where: { id: styleId, orgId: user.orgId } });
+  if (!style) throw new Error("Style not found");
   const supplierId = String(formData.get("supplierId") || "");
   const due = String(formData.get("dueDate") || "");
   const sample = await prisma.sample.create({
@@ -34,8 +38,8 @@ export async function createSampleAction(formData: FormData) {
 export async function updateSampleAction(formData: FormData) {
   const user = await requireUser();
   const id = Number(formData.get("id"));
-  const existing = await prisma.sample.findUnique({ where: { id } });
-  if (!existing) throw new Error("Sample not found");
+  const existing = await prisma.sample.findUnique({ where: { id }, include: { style: true } });
+  if (!existing || existing.style.orgId !== user.orgId) throw new Error("Sample not found");
   const newStatus = String(formData.get("status"));
   const due = String(formData.get("dueDate") || "");
   const supplierId = String(formData.get("supplierId") || "");
@@ -53,7 +57,7 @@ export async function updateSampleAction(formData: FormData) {
   });
   if (existing.status !== newStatus) {
     await logActivity(existing.styleId, user.id, "SAMPLE_UPDATED", `${existing.type} sample status ${existing.status} → ${newStatus}`);
-    const style = await prisma.style.findUnique({ where: { id: existing.styleId } });
+    const style = await prisma.style.findFirst({ where: { id: existing.styleId, orgId: user.orgId } });
     await notifyRoles(
       ["ADMIN", "MERCHANDISER"],
       {
@@ -62,7 +66,8 @@ export async function updateSampleAction(formData: FormData) {
         body: style ? `${style.styleNumber} — ${style.name}` : `Style #${existing.styleId}`,
         link: "/samples",
       },
-      user.id
+      user.id,
+      user.orgId
     );
   }
   revalidatePath("/samples");
@@ -70,8 +75,11 @@ export async function updateSampleAction(formData: FormData) {
 }
 
 export async function deleteSampleAction(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await assertPermission(user, "SAMPLES", "EDIT");
   const id = Number(formData.get("id"));
+  const existing = await prisma.sample.findUnique({ where: { id }, include: { style: true } });
+  if (!existing || existing.style.orgId !== user.orgId) throw new Error("Sample not found");
   await prisma.sample.delete({ where: { id } });
   revalidatePath("/samples");
   redirect("/samples");

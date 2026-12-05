@@ -5,6 +5,7 @@ import { fmtDate, money, SEASONS, STYLE_STATUSES, STYLE_STATUS_LABELS } from "@/
 import { bomTotal } from "@/lib/activity";
 import { Card, PageHeader, PrimaryLink, StatusBadge, inputCls } from "@/components/ui";
 import { bulkStylesAction } from "@/app/actions/styles";
+import { requirePermission } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Styles" };
 export const dynamic = "force-dynamic";
@@ -14,11 +15,13 @@ export default async function StylesPage({
 }: {
   searchParams: Promise<{ q?: string; status?: string; season?: string; archived?: string }>;
 }) {
+  const user = await requirePermission("STYLES", "VIEW");
   const { q = "", status = "", season = "", archived = "" } = await searchParams;
   const showArchived = archived === "1";
   const styles = await prisma.style.findMany({
     where: {
       AND: [
+        { orgId: user.orgId },
         { archived: showArchived },
         q
           ? {

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { REPORT_DEFS, REPORT_ENTITIES } from "@/lib/reports";
 import { Card, PageHeader, labelCls } from "@/components/ui";
+import { requirePermission } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Reports" };
 export const dynamic = "force-dynamic";
@@ -11,6 +12,7 @@ export default async function ReportsPage({
 }: {
   searchParams: Promise<{ entity?: string; cols?: string | string[]; status?: string }>;
 }) {
+  const user = await requirePermission("REPORTS", "VIEW");
   const sp = await searchParams;
   const entity = sp.entity && REPORT_DEFS[sp.entity] ? sp.entity : "styles";
   const def = REPORT_DEFS[entity];
@@ -20,7 +22,7 @@ export default async function ReportsPage({
     ? def.columns.filter((c) => colsRaw.split(",").includes(c.key))
     : def.columns;
   const status = sp.status || "";
-  const rows = await def.fetchRows(status || undefined);
+  const rows = await def.fetchRows(status || undefined, user.orgId);
 
   const exportQs = new URLSearchParams({
     entity,

@@ -1,12 +1,16 @@
 # StyleCore PLM
 
-**StyleCore PLM** is a production-ready, full-stack **Product Lifecycle Management (PLM)** web application for fashion and garment product development teams. It covers the complete journey of a garment style from concept to delivered bulk production: product master data, color/size variants with SKU generation, bill of materials with waste-adjusted costing, tech packs with version control, costing scenarios and supplier RFQs, approvals, quality & compliance tracking, sample management, purchase orders with WIP tracking, season line planning, and a self-service vendor portal for factories.
+**StyleCore PLM** is an enterprise-grade, multi-tenant **Product Lifecycle Management (PLM)** web application for fashion and garment product development teams. It covers the complete journey of a garment style from concept to delivered bulk production: product master data, color/size variants with SKU generation, bill of materials with waste-adjusted costing, tech packs with version control, costing scenarios and supplier RFQs, approvals, quality & compliance tracking, sample management, purchase orders with WIP tracking, season line planning, and a self-service vendor portal for factories.
 
 ![StyleCore PLM dashboard](docs/screenshots/dashboard.png)
 
 ## Features
 
-- **Role-based login** — session authentication with four roles (Admin, Merchandiser, Designer, Supplier) and seeded demo accounts.
+- **Multi-Tenant Organizations** — every account belongs to an organization (workspace); all product data is isolated per organization and enforced server-side on every query. Self-service registration at `/register` creates a new organization with its own admin and a guided onboarding checklist; no cross-organization access is possible, including by direct URL.
+- **Role-Based Access & Granular Permissions** — four roles (Admin, Merchandiser, Designer, Supplier) plus an admin-editable permission matrix: per role × module (Styles, Materials, Samples, Suppliers, Orders, Quality, Boards, Reports, Settings) × level (None / View / Edit), enforced in pages and server actions.
+- **User Administration** — admins create/invite users, link supplier accounts to their company, deactivate/reactivate accounts and reset passwords from `/settings/users`.
+- **Audit Log** — sign-ins, user administration, data changes, approvals, backup/restore and more are written to an audit trail with user and timestamp; admins review and filter it at `/settings/audit`.
+- **Backup & Restore** — admins export the full organization dataset as JSON at `/settings/backup` and restore it (transactional, with foreign-key remapping) from the same page.
 - **Dashboard** — live KPIs (active styles, samples pending, overdue milestones, total unit-cost rollup), styles by lifecycle stage, highest-cost styles, overdue/upcoming milestones, recent activity.
 - **Styles / Products** — full CRUD product master: style number, name, brand, season, category, lifecycle status (Concept → Development → Sample → Costing → Production → Completed), target/actual dates, target price. Search + filter by status and season.
 - **Bill of Materials (BOM)** — multi-line BOM per style linked to the material library, with placement, quantity and price snapshot per line, plus **color/size scope and waste % per line**; line costs include the waste factor, the BOM can be filtered per colorway, and the full unit-cost rollup (materials + labor + overhead) shows margin vs. target price. Every BOM change bumps the BOM version and stores a snapshot.
@@ -66,7 +70,7 @@ curl -X POST -H "x-api-key: sc-dev-key-12345" -H "Content-Type: application/json
 | Framework | [Next.js 16](https://nextjs.org) (App Router, Server Actions) |
 | Language | TypeScript |
 | UI | React 19, Tailwind CSS 4 |
-| Database | SQLite via [Prisma ORM](https://www.prisma.io) 6 — zero external DB setup |
+| Database | PostgreSQL 16 via [Prisma ORM](https://www.prisma.io) 6 |
 | Auth | Signed session cookie (HMAC), passwords hashed with bcryptjs |
 
 ## Getting started
@@ -74,6 +78,7 @@ curl -X POST -H "x-api-key: sc-dev-key-12345" -H "Content-Type: application/json
 ### Prerequisites
 
 - Node.js 20+ and npm
+- PostgreSQL 16 — locally via Docker (`docker compose up -d db`), any managed Postgres, or see Deployment below for the full Docker stack
 
 ### Setup
 
@@ -81,14 +86,17 @@ curl -X POST -H "x-api-key: sc-dev-key-12345" -H "Content-Type: application/json
 # 1. Install dependencies
 npm install
 
-# 2. Create your environment file
+# 2. Create your environment file (set DATABASE_URL to your PostgreSQL instance)
 cp .env.example .env
 
-# 3. Create the database and load the initial data
-npx prisma migrate dev --name init
+# 3. Start a local database if you don't have one (Docker)
+docker compose up -d db
+
+# 4. Create the database schema and load the initial data
+npx prisma migrate dev
 npm run db:seed
 
-# 4. Start the development server
+# 5. Start the development server
 npm run dev
 ```
 
@@ -107,6 +115,8 @@ All accounts are seeded by `prisma/seed.js`:
 | Designer | `design@stylecore.demo` | `design123` |
 | Supplier | `supplier@stylecore.demo` | `supplier123` |
 
+The seed also creates a second organization, **Bali Apparel Studio**, with its own admin (`admin@baliapparel.co` / `BaliAdmin123`) and one style of its own — sign in with it to see tenant isolation in action: each organization only ever sees its own data.
+
 ### Sample data
 
 The seed loads realistic sample data for evaluation: 9 styles across 3 brands (ATELIER NOIR, STUDIO BASICS, NORDLYS), 14 materials, 4 suppliers (Indonesia, Bangladesh, China, Turkey), 38 BOM lines, 100 color/size variants with SKUs, 10 samples, 40 critical-path milestones, 3 costing scenarios, 2 RFQs with supplier quotes, 4 approval requests, 8 quality/compliance items, 4 purchase orders with WIP updates, and 6 season line plans — in mixed statuses, including overdue items so the dashboard and alerts are meaningful on first run. The seed also loads V3 data: sustainability scores/certifications/carbon factors on all materials, FX rates (EUR, GBP, CNY, IDR), one workflow template per entity type, packaging items with proof versions on two styles, 4 material purchase orders, starter inbox notifications, and a visual range board with all 9 styles placed. The supplier demo account is linked to PT Garment Indo Prima, so the vendor portal is populated on first login. The sample data can be removed and replaced with your team's real product data.
@@ -117,6 +127,74 @@ The seed loads realistic sample data for evaluation: 9 styles across 3 brands (A
 npm run build
 npm start
 ```
+
+## Deployment (Docker)
+
+The repository ships a multi-stage `Dockerfile` (Next.js standalone output) and a `docker-compose.yml` with the app and PostgreSQL 16:
+
+```bash
+# Full stack on http://localhost:3000
+docker compose up -d --build
+
+# First boot only: apply migrations and seed the demo dataset
+docker compose exec app npx prisma migrate deploy
+docker compose exec app npx prisma db seed
+```
+
+Environment variables (see `.env.example`):
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `SESSION_SECRET` | Signs the session cookie — use a long random value in production |
+| `API_KEY` | REST API v1 key (`x-api-key` header) |
+| `API_ORG_SLUG` | Slug of the organization served by REST API v1 (defaults to the first organization) |
+| `POSTGRES_PASSWORD` | Database password used by `docker-compose.yml` |
+
+Uploaded files live in the `uploads` Docker volume; database files in `pgdata`.
+
+## Security
+
+- **Passwords** — hashed with bcrypt; a policy (minimum 10 characters, mixed case + digit) is enforced on registration, admin user creation, password resets and password changes. Users can change their own password at `/settings/password`.
+- **Brute-force protection** — after 5 consecutive failed sign-ins an account is temporarily locked for 15 minutes (database-backed counter, reset on successful sign-in).
+- **Sessions** — signed (HMAC) cookie, `HttpOnly`, `SameSite=Lax`, `Secure` in production, 7-day expiry. Deactivating a user revokes access immediately.
+- **HTTP headers** — `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy` and a baseline Content-Security-Policy are set for all routes in `next.config.ts`.
+- **Tenant isolation & authorization** — every root query is scoped to the signed-in user's organization, and module permissions are checked server-side in both pages and actions; the Supplier role is additionally confined to the vendor portal.
+- **Audit trail** — significant actions are logged with actor, organization and timestamp and can be reviewed at `/settings/audit`.
+
+## Testing
+
+```bash
+# Unit tests (Vitest): costing incl. waste, landed/retail math, SKU generation,
+# currency conversion, sustainability rollup, password policy, PO breakdowns
+npm test
+
+# End-to-end smoke tests (Playwright, headless Chromium) against a running
+# production build: login, style creation, BOM rollup, approval decision
+npm run build && npm run start   # in one terminal
+npm run test:e2e                 # in another (BASE_URL defaults to localhost:3000)
+
+# Extended V4 verification suite: tenant isolation, permissions, lockout,
+# password policy, audit, backup/restore round-trip, supplier portal, API
+node tests/smoke-v4.mjs
+```
+
+CI (`.github/workflows/ci.yml`) runs on every push/PR: install, Prisma generate, unit tests, migrate + seed against a PostgreSQL service, production build, and lint.
+
+## Backup & restore
+
+- **In-app (per organization)** — `/settings/backup` exports all of the organization's product data as one JSON file and can restore such a file. Restore runs in a single transaction (a failed restore rolls back completely) and remaps all foreign keys, including supplier-portal user links. User accounts and passwords are managed separately and are not part of organization backups.
+- **Full instance** — back up everything, including user accounts, with PostgreSQL tools:
+
+```bash
+pg_dump "$DATABASE_URL" > stylecore-full-backup.sql
+psql "$DATABASE_URL" < stylecore-full-backup.sql   # restore
+# or, with Docker:  docker compose exec db pg_dump -U stylecore stylecore > backup.sql
+```
+
+## Upgrading from V3 (SQLite)
+
+V4 moves to PostgreSQL as the only supported database (SQLite support is dropped) and adds multi-tenancy. There is no automatic SQLite→PostgreSQL data migration: deploy V4 against a fresh PostgreSQL database (`prisma migrate deploy`), re-seed or re-import your data via the in-app backup/restore (a V4 instance can restore a JSON backup exported from another V4 instance), and set `DATABASE_URL` to a `postgresql://` connection string.
 
 ## Project structure
 
@@ -130,7 +208,7 @@ app/
     material-orders/  Material purchase orders with receiving
     dpp/            Digital Product Passport per style (QR code)
     reports/        Report builder + CSV download
-    settings/       FX rates, workflow templates, display currency
+    settings/       FX rates, workflow templates, display currency, user administration, permission matrix, audit log, backup & restore, change password
     styles/[id]/techpack/   Printable, versioned tech pack + editor
     materials/      Material & color library (CSV import/export)
     samples/        Sample room
@@ -148,12 +226,20 @@ app/
   api/duplicate/    Style deep-copy endpoint used by the styles list
   api/reports/      Report-builder CSV export
   login/            Sign-in page
+  register/         Organization self-service registration
 components/         Sidebar (role-aware), shared UI primitives, forms
 lib/                Prisma client, auth/session, constants, costing helpers, CSV + PO utilities, notifications, currency/FX, sustainability, report definitions, API-key auth, duplicate-style, dashboard preferences
 proxy.ts            Route guard: Supplier role is confined to the vendor portal
 prisma/
   schema.prisma     Data model (User, Supplier, Material, Style, StyleColor, StyleSize, Variant, BomLine, TechPack, Measurement, Sample, Milestone, CostScenario, Rfq, RfqQuote, Approval, VersionHistory, QualityItem, PurchaseOrder, WipUpdate, LinePlan, Comment, Activity, Attachment, Notification, Board, BoardItem, MaterialOrder, PackagingItem, PackagingProof, CurrencyRate, UserPreference, WorkflowTemplate)
-  seed.js           Initial accounts and sample dataset
+  seed.js           Initial accounts and sample dataset (two organizations)
+tests/
+  unit/             Vitest unit tests for costing/SKU/currency/sustainability/password logic
+  e2e.mjs           Playwright end-to-end smoke tests (npm run test:e2e)
+  smoke-v4.mjs      Extended V4 verification suite (tenancy, security, backup)
+Dockerfile          Multi-stage production image (standalone output)
+docker-compose.yml  App + PostgreSQL 16 stack
+.github/workflows/  CI: unit tests, migrate+seed smoke, build, lint
 ```
 
 ## Screenshots
@@ -186,12 +272,16 @@ prisma/
 |---|---|
 | ![Digital Product Passport](docs/screenshots/dpp.png) | ![Report builder](docs/screenshots/reports.png) |
 
+| User administration (Settings) |
+|---|
+| ![Settings](docs/screenshots/settings.png) |
+
 ## Roadmap
 
 - Outbound email delivery for inbox notifications (SMTP)
 - Barcode / QR labels per SKU for sample-room scanning
-- PostgreSQL deployment option (swap the Prisma datasource)
-- Multi-tenant workspaces for multiple brands/companies
+- SSO / SAML and SCIM provisioning for enterprise identity providers
+- Per-organization branding (logo, colors) and custom domains
 
 ## License
 

@@ -31,19 +31,19 @@ export default async function PortalPage() {
   }
   const supplierId = user.supplierId;
   const [supplier, samples, pos, openRfqs, myQuotes] = await Promise.all([
-    prisma.supplier.findUnique({ where: { id: supplierId } }),
+    prisma.supplier.findFirst({ where: { id: supplierId, orgId: user.orgId } }),
     prisma.sample.findMany({
       where: { supplierId },
       include: { style: true },
       orderBy: { dueDate: "asc" },
     }),
     prisma.purchaseOrder.findMany({
-      where: { supplierId },
+      where: { supplierId, orgId: user.orgId },
       include: { style: true, wipUpdates: { orderBy: { createdAt: "desc" } } },
       orderBy: { createdAt: "desc" },
     }),
     prisma.rfq.findMany({
-      where: { status: { in: ["OPEN", "QUOTES_RECEIVED"] } },
+      where: { status: { in: ["OPEN", "QUOTES_RECEIVED"] }, orgId: user.orgId },
       include: { style: true, quotes: { where: { supplierId } } },
       orderBy: { dueDate: "asc" },
     }),

@@ -23,7 +23,8 @@ const SUPPLIER_NAV = [
   { href: "/portal", label: "Vendor Portal", icon: "▦" },
 ];
 
-export default function Sidebar({ user, unreadCount = 0 }: { user: { name: string; email: string; role: string }; unreadCount?: number }) {
+export default function Sidebar({ user, unreadCount = 0, orgName }: { user: { name: string; email: string; role: string; org?: { name: string } | null }; unreadCount?: number; orgName?: string }) {
+  const orgLabel = orgName ?? user.org?.name;
   const nav = user.role === "SUPPLIER" ? SUPPLIER_NAV : STAFF_NAV;
   return (
     <aside className="print:hidden fixed inset-y-0 left-0 z-20 flex w-60 flex-col bg-slate-900 text-slate-200">
@@ -34,6 +35,7 @@ export default function Sidebar({ user, unreadCount = 0 }: { user: { name: strin
         <div>
           <div className="text-[15px] font-semibold leading-tight text-white">StyleCore PLM</div>
           <div className="text-[11px] leading-tight text-slate-400">Product Lifecycle Mgmt</div>
+          {orgLabel && <div className="text-[11px] font-medium leading-tight text-indigo-300">{orgLabel}</div>}
         </div>
       </div>
       <nav className="mt-6 flex-1 space-y-1 px-3">

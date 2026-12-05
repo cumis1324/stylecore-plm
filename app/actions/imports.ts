@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { assertPermission } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
 import { parseCsv } from "@/lib/csv";
 
@@ -14,6 +15,7 @@ import { parseCsv } from "@/lib/csv";
  */
 export async function importMaterialsAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "MATERIALS", "EDIT");
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
     redirect("/materials?importError=No+file+selected");
@@ -42,8 +44,9 @@ export async function importMaterialsAction(formData: FormData) {
     if (supplierId !== null && !Number.isFinite(supplierId)) { skipped++; errors.push(`Row ${r + 1}: invalid supplierId`); continue; }
     try {
       await prisma.material.upsert({
-        where: { code },
+        where: { orgId_code: { orgId: user.orgId, code } },
         create: {
+          orgId: user.orgId,
           code, name,
           type: get(ci.type) || "Fabric",
           composition: get(ci.composition),

@@ -15,11 +15,11 @@ export async function POST(request: Request) {
   const form = await request.formData();
   const id = Number(form.get("id"));
   const returnTo = String(form.get("returnTo") || "/styles");
-  const attachment = await prisma.attachment.findUnique({ where: { id } });
+  const attachment = await prisma.attachment.findFirst({ where: { id, orgId: user.orgId } });
   if (attachment) {
     const filePath = path.join(process.cwd(), "public", attachment.url.replace(/^\//, ""));
     await unlink(filePath).catch(() => undefined);
-    await prisma.attachment.delete({ where: { id } });
+    await prisma.attachment.delete({ where: { id: attachment.id } });
     if (attachment.entityType === "STYLE") {
       await logActivity(attachment.entityId, user.id, "ATTACHMENT_REMOVED", `Attachment removed: ${attachment.filename}`);
     }

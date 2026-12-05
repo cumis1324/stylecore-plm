@@ -9,6 +9,7 @@ import {
   MATERIAL_ORDER_STATUSES, MATERIAL_ORDER_STATUS_LABELS,
 } from "@/lib/constants";
 import { Card, Field, PageHeader, StatusBadge, inputCls } from "@/components/ui";
+import { requirePermission } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Material Purchase Orders" };
 export const dynamic = "force-dynamic";
@@ -20,15 +21,16 @@ export default async function MaterialOrdersPage({
 }: {
   searchParams: Promise<{ status?: string }>;
 }) {
+  const user = await requirePermission("ORDERS", "VIEW");
   const { status = "" } = await searchParams;
   const [orders, materials, suppliers] = await Promise.all([
     prisma.materialOrder.findMany({
-      where: status ? { status } : {},
+      where: { orgId: user.orgId, ...(status ? { status } : {}) },
       include: { material: true, supplier: true },
       orderBy: { createdAt: "desc" },
     }),
-    prisma.material.findMany({ orderBy: { code: "asc" } }),
-    prisma.supplier.findMany({ orderBy: { name: "asc" } }),
+    prisma.material.findMany({ where: { orgId: user.orgId }, orderBy: { code: "asc" } }),
+    prisma.supplier.findMany({ where: { orgId: user.orgId }, orderBy: { name: "asc" } }),
   ]);
   const openValue = orders
     .filter((o) => !["RECEIVED", "CANCELLED"].includes(o.status))

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
+import { requirePermission } from "@/lib/permissions";
 import { updateTechPackAction } from "@/app/actions/styles";
 import { fmtDate, money } from "@/lib/constants";
 import { bomTotal } from "@/lib/activity";
@@ -12,14 +14,17 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  const style = await prisma.style.findUnique({ where: { id: Number(id) } });
+  const user = await getCurrentUser();
+  if (!user) return { title: "Tech Pack" };
+  const style = await prisma.style.findFirst({ where: { id: Number(id), orgId: user.orgId } });
   return { title: style ? `Tech Pack — ${style.styleNumber}` : "Tech Pack" };
 }
 
 export default async function TechPackPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requirePermission("STYLES", "VIEW");
   const { id } = await params;
-  const style = await prisma.style.findUnique({
-    where: { id: Number(id) },
+  const style = await prisma.style.findFirst({
+    where: { id: Number(id), orgId: user.orgId },
     include: {
       bomLines: { include: { material: true }, orderBy: { createdAt: "asc" } },
       techPack: { include: { measurements: true } },

@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
   return (
     <div className="min-h-screen">
-      <Sidebar user={user} unreadCount={unread} />
+      <Sidebar user={user} unreadCount={unread} orgName={user.org?.name} />
       <main className="print-area px-5 py-8 md:ml-60 md:px-10">
         {children}
       </main>

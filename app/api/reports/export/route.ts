@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   const status = url.searchParams.get("status") || undefined;
   const colsParam = url.searchParams.getAll("cols").join(",");
   const cols = def.columns.filter((c) => !colsParam || colsParam.split(",").includes(c.key));
-  const rows = await def.fetchRows(status);
+  const rows = await def.fetchRows(status, user.orgId);
   const csv = toCsv(cols.map((c) => c.label), rows.map((r) => cols.map((c) => r[c.key] ?? "")));
   return new NextResponse(csv, {
     headers: {

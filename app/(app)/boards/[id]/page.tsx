@@ -7,20 +7,25 @@ import { STYLE_STATUSES, STYLE_STATUS_LABELS } from "@/lib/constants";
 import { bomTotal } from "@/lib/activity";
 import BoardClient, { type BoardColumn } from "@/components/BoardClient";
 import { Card, PageHeader, inputCls } from "@/components/ui";
+import { getCurrentUser } from "@/lib/auth";
+import { requirePermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  const board = await prisma.board.findUnique({ where: { id: Number(id) } });
+  const user = await getCurrentUser();
+  if (!user) return { title: "Visual Board" };
+  const board = await prisma.board.findFirst({ where: { id: Number(id), orgId: user.orgId } });
   return { title: board ? `Board — ${board.name}` : "Visual Board" };
 }
 
 export default async function BoardDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requirePermission("BOARDS", "VIEW");
   const { id } = await params;
   const boardId = Number(id);
-  const board = await prisma.board.findUnique({
-    where: { id: boardId },
+  const board = await prisma.board.findFirst({
+    where: { id: boardId, orgId: user.orgId },
     include: {
       items: {
         include: { style: { include: { bomLines: true } } },
@@ -32,9 +37,9 @@ export default async function BoardDetailPage({ params }: { params: Promise<{ id
 
   const onBoardIds = new Set(board.items.map((i) => i.styleId));
   const [allStyles, attachments] = await Promise.all([
-    prisma.style.findMany({ where: { archived: false }, orderBy: { styleNumber: "asc" } }),
+    prisma.style.findMany({ where: { archived: false, orgId: user.orgId }, orderBy: { styleNumber: "asc" } }),
     prisma.attachment.findMany({
-      where: { entityType: "STYLE", entityId: { in: board.items.map((i) => i.styleId) }, mime: { startsWith: "image/" } },
+      where: { entityType: "STYLE", entityId: { in: board.items.map((i) => i.styleId) }, mime: { startsWith: "image/" }, orgId: user.orgId },
       orderBy: { createdAt: "asc" },
     }),
   ]);

@@ -28,10 +28,13 @@ export async function notifyUsers(userIds: number[], input: NotifyInput): Promis
   }
 }
 
-/** Notify every user holding one of the given roles (optionally excluding the actor). */
-export async function notifyRoles(roles: string[], input: NotifyInput, excludeUserId?: number): Promise<void> {
+/** Notify every user holding one of the given roles within one organization (optionally excluding the actor). */
+export async function notifyRoles(roles: string[], input: NotifyInput, excludeUserId?: number, orgId?: number): Promise<void> {
   try {
-    const users = await prisma.user.findMany({ where: { role: { in: roles } }, select: { id: true } });
+    const users = await prisma.user.findMany({
+      where: { role: { in: roles }, ...(orgId ? { orgId } : {}) },
+      select: { id: true },
+    });
     await notifyUsers(users.map((u) => u.id).filter((id) => id !== excludeUserId), input);
   } catch {
     // ignore
@@ -47,8 +50,9 @@ export async function ensureOverdueMilestoneNotifications(userId: number): Promi
   try {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+    const me = await prisma.user.findUnique({ where: { id: userId }, select: { orgId: true } });
     const overdue = await prisma.milestone.findMany({
-      where: { status: { not: "DONE" }, dueDate: { lt: today } },
+      where: { status: { not: "DONE" }, dueDate: { lt: today }, ...(me ? { style: { orgId: me.orgId } } : {}) },
       include: { style: true },
       orderBy: { dueDate: "asc" },
       take: 50,

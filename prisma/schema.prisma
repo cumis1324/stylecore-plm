@@ -1,22 +1,62 @@
-// StyleCore PLM — Prisma schema (SQLite for zero-config local setup)
+// StyleCore PLM — Prisma schema (PostgreSQL, multi-tenant)
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
+model Organization {
+  id        Int      @id @default(autoincrement())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+
+  users             User[]
+  suppliers         Supplier[]
+  materials         Material[]
+  styles            Style[]
+  linePlans         LinePlan[]
+  boards            Board[]
+  qualityItems      QualityItem[]
+  purchaseOrders    PurchaseOrder[]
+  materialOrders    MaterialOrder[]
+  rfqs              Rfq[]
+  approvals         Approval[]
+  attachments       Attachment[]
+  activities        Activity[]
+  workflowTemplates WorkflowTemplate[]
+  currencyRates     CurrencyRate[]
+  permissions       RolePermission[]
+}
+
+model RolePermission {
+  id     Int          @id @default(autoincrement())
+  orgId  Int
+  org    Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  role   String // ADMIN | MERCHANDISER | DESIGNER | SUPPLIER
+  module String // STYLES | MATERIALS | SAMPLES | SUPPLIERS | ORDERS | QUALITY | BOARDS | REPORTS | SETTINGS
+  level  String       @default("EDIT") // NONE | VIEW | EDIT
+
+  @@unique([orgId, role, module])
+}
+
 model User {
-  id         Int       @id @default(autoincrement())
-  name       String
-  email      String    @unique
-  password   String
-  role       String // ADMIN | MERCHANDISER | DESIGNER | SUPPLIER
-  supplierId Int?
-  supplier   Supplier? @relation("SupplierUsers", fields: [supplierId], references: [id], onDelete: SetNull)
-  createdAt  DateTime  @default(now())
+  id           Int          @id @default(autoincrement())
+  orgId        Int
+  org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  active       Boolean      @default(true)
+  failedLogins Int          @default(0)
+  lockedUntil  DateTime?
+  name         String
+  email        String       @unique
+  password     String
+  role         String // ADMIN | MERCHANDISER | DESIGNER | SUPPLIER
+  supplierId   Int?
+  supplier     Supplier?    @relation("SupplierUsers", fields: [supplierId], references: [id], onDelete: SetNull)
+  createdAt    DateTime     @default(now())
 
   comments      Comment[]
   activities    Activity[]
@@ -25,15 +65,17 @@ model User {
 }
 
 model Supplier {
-  id           Int      @id @default(autoincrement())
+  id           Int          @id @default(autoincrement())
+  orgId        Int
+  org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   name         String
   country      String
   contactName  String
   contactEmail String
-  phone        String   @default("")
-  rating       Float    @default(3)
-  notes        String   @default("")
-  createdAt    DateTime @default(now())
+  phone        String       @default("")
+  rating       Float        @default(3)
+  notes        String       @default("")
+  createdAt    DateTime     @default(now())
 
   materials      Material[]
   samples        Sample[]
@@ -46,69 +88,77 @@ model Supplier {
 }
 
 model Material {
-  id                  Int      @id @default(autoincrement())
-  code                String   @unique
+  id                  Int          @id @default(autoincrement())
+  orgId               Int
+  org                 Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  code                String
   name                String
   type                String // Fabric | Trim | Packaging | Label
-  composition         String   @default("")
-  color               String   @default("")
-  unit                String   @default("m") // m | kg | pcs | set
-  unitPrice           Float    @default(0)
-  sustainabilityScore Float    @default(0) // 0–100 eco score
-  certifications      String   @default("") // e.g. GOTS, GRS, OEKO-TEX
-  carbonFactor        Float    @default(0) // kg CO2e per unit
+  composition         String       @default("")
+  color               String       @default("")
+  unit                String       @default("m") // m | kg | pcs | set
+  unitPrice           Float        @default(0)
+  sustainabilityScore Float        @default(0) // 0–100 eco score
+  certifications      String       @default("") // e.g. GOTS, GRS, OEKO-TEX
+  carbonFactor        Float        @default(0) // kg CO2e per unit
   supplierId          Int?
-  supplier            Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  createdAt           DateTime @default(now())
+  supplier            Supplier?    @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  createdAt           DateTime     @default(now())
 
   bomLines       BomLine[]
   materialOrders MaterialOrder[]
+
+  @@unique([orgId, code])
 }
 
 model Style {
-  id            Int      @id @default(autoincrement())
-  styleNumber   String   @unique
-  name          String
-  brand         String
-  season        String // e.g. SS26, AW26
-  category      String // Dresses | Outerwear | Knitwear | Denim | Activewear | Tailoring
-  status        String   @default("CONCEPT") // CONCEPT DEVELOPMENT SAMPLE COSTING PRODUCTION COMPLETED
-  description   String   @default("")
-  targetPrice   Float    @default(0)
-  laborCost     Float    @default(0)
-  overheadCost  Float    @default(0)
-  targetDate    DateTime?
-  actualDate    DateTime?
-  archived      Boolean  @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id           Int          @id @default(autoincrement())
+  orgId        Int
+  org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  styleNumber  String
+  name         String
+  brand        String
+  season       String // e.g. SS26, AW26
+  category     String // Dresses | Outerwear | Knitwear | Denim | Activewear | Tailoring
+  status       String       @default("CONCEPT") // CONCEPT DEVELOPMENT SAMPLE COSTING PRODUCTION COMPLETED
+  description  String       @default("")
+  targetPrice  Float        @default(0)
+  laborCost    Float        @default(0)
+  overheadCost Float        @default(0)
+  targetDate   DateTime?
+  actualDate   DateTime?
+  archived     Boolean      @default(false)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
 
-  bomVersion Int      @default(1)
+  bomVersion Int @default(1)
 
-  bomLines      BomLine[]
-  samples       Sample[]
-  milestones    Milestone[]
-  comments      Comment[]
-  activities    Activity[]
-  techPack      TechPack?
-  colors        StyleColor[]
-  sizes         StyleSize[]
-  variants      Variant[]
-  costScenarios CostScenario[]
-  rfqs          Rfq[]
-  qualityItems  QualityItem[]
+  bomLines       BomLine[]
+  samples        Sample[]
+  milestones     Milestone[]
+  comments       Comment[]
+  activities     Activity[]
+  techPack       TechPack?
+  colors         StyleColor[]
+  sizes          StyleSize[]
+  variants       Variant[]
+  costScenarios  CostScenario[]
+  rfqs           Rfq[]
+  qualityItems   QualityItem[]
   purchaseOrders PurchaseOrder[]
-  boardItems    BoardItem[]
+  boardItems     BoardItem[]
   packagingItems PackagingItem[]
+
+  @@unique([orgId, styleNumber])
 }
 
 model StyleColor {
-  id      Int     @id @default(autoincrement())
+  id      Int    @id @default(autoincrement())
   styleId Int
-  style   Style   @relation(fields: [styleId], references: [id], onDelete: Cascade)
+  style   Style  @relation(fields: [styleId], references: [id], onDelete: Cascade)
   name    String // e.g. Black
   code    String // e.g. BLK (used in SKU)
-  hex     String  @default("")
+  hex     String @default("")
 
   variants Variant[]
 
@@ -160,52 +210,58 @@ model CostScenario {
 }
 
 model Rfq {
-  id        Int       @id @default(autoincrement())
-  code      String    @unique
+  id        Int          @id @default(autoincrement())
+  orgId     Int
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  code      String
   styleId   Int
-  style     Style     @relation(fields: [styleId], references: [id], onDelete: Cascade)
+  style     Style        @relation(fields: [styleId], references: [id], onDelete: Cascade)
   title     String
-  status    String    @default("OPEN") // OPEN | QUOTES_RECEIVED | AWARDED | CLOSED
+  status    String       @default("OPEN") // OPEN | QUOTES_RECEIVED | AWARDED | CLOSED
   dueDate   DateTime?
-  notes     String    @default("")
-  createdAt DateTime  @default(now())
+  notes     String       @default("")
+  createdAt DateTime     @default(now())
 
   quotes RfqQuote[]
+
+  @@unique([orgId, code])
 }
 
 model RfqQuote {
-  id          Int      @id @default(autoincrement())
-  rfqId       Int
-  rfq         Rfq      @relation(fields: [rfqId], references: [id], onDelete: Cascade)
-  supplierId  Int
-  supplier    Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
-  unitPrice   Float
-  moq         Int      @default(0)
-  leadTimeDays Int     @default(0)
-  notes       String   @default("")
-  status      String   @default("SUBMITTED") // SUBMITTED | AWARDED | REJECTED
-  createdAt   DateTime @default(now())
+  id           Int      @id @default(autoincrement())
+  rfqId        Int
+  rfq          Rfq      @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  supplierId   Int
+  supplier     Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  unitPrice    Float
+  moq          Int      @default(0)
+  leadTimeDays Int      @default(0)
+  notes        String   @default("")
+  status       String   @default("SUBMITTED") // SUBMITTED | AWARDED | REJECTED
+  createdAt    DateTime @default(now())
 
   @@unique([rfqId, supplierId])
 }
 
 model Approval {
-  id           Int       @id @default(autoincrement())
-  entityType   String // STYLE | TECHPACK | SAMPLE | COSTSCENARIO
-  entityId     Int
-  entityLabel  String    @default("")
-  styleId      Int?
-  title        String
-  steps        String    @default("")
-  approverRole String    @default("ADMIN")
-  currentStep  Int       @default(0)
-  stepsJson    String    @default("[]") // JSON: [{name, approverRole, status}] from workflow template
-  status       String    @default("PENDING") // PENDING | APPROVED | REJECTED
-  comment      String    @default("")
+  id            Int          @id @default(autoincrement())
+  orgId         Int
+  org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  entityType    String // STYLE | TECHPACK | SAMPLE | COSTSCENARIO
+  entityId      Int
+  entityLabel   String       @default("")
+  styleId       Int?
+  title         String
+  steps         String       @default("")
+  approverRole  String       @default("ADMIN")
+  currentStep   Int          @default(0)
+  stepsJson     String       @default("[]") // JSON: [{name, approverRole, status}] from workflow template
+  status        String       @default("PENDING") // PENDING | APPROVED | REJECTED
+  comment       String       @default("")
   requestedById Int?
-  decidedById  Int?
-  createdAt    DateTime  @default(now())
-  decidedAt    DateTime?
+  decidedById   Int?
+  createdAt     DateTime     @default(now())
+  decidedAt     DateTime?
 }
 
 model VersionHistory {
@@ -221,39 +277,45 @@ model VersionHistory {
 }
 
 model QualityItem {
-  id         Int       @id @default(autoincrement())
+  id         Int          @id @default(autoincrement())
+  orgId      Int
+  org        Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   type       String // LAB_DIP | STRIKE_OFF | TEST_REPORT | INSPECTION | CAPA
   title      String
   styleId    Int?
-  style      Style?    @relation(fields: [styleId], references: [id], onDelete: SetNull)
+  style      Style?       @relation(fields: [styleId], references: [id], onDelete: SetNull)
   supplierId Int?
-  supplier   Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  status     String    @default("PENDING") // PENDING | SUBMITTED | IN_PROGRESS | APPROVED | REJECTED | CLOSED
-  result     String    @default("PENDING") // PENDING | PASS | FAIL
+  supplier   Supplier?    @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  status     String       @default("PENDING") // PENDING | SUBMITTED | IN_PROGRESS | APPROVED | REJECTED | CLOSED
+  result     String       @default("PENDING") // PENDING | PASS | FAIL
   dueDate    DateTime?
-  comments   String    @default("")
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  comments   String       @default("")
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
 }
 
 model PurchaseOrder {
-  id            Int       @id @default(autoincrement())
-  poNumber      String    @unique
+  id            Int          @id @default(autoincrement())
+  orgId         Int
+  org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  poNumber      String
   styleId       Int
-  style         Style     @relation(fields: [styleId], references: [id], onDelete: Cascade)
+  style         Style        @relation(fields: [styleId], references: [id], onDelete: Cascade)
   supplierId    Int
-  supplier      Supplier  @relation(fields: [supplierId], references: [id])
-  quantity      Int       @default(0)
-  sizeBreakdown String    @default("") // e.g. "XS:100, S:300, M:400, L:200"
-  unitPrice     Float     @default(0)
+  supplier      Supplier     @relation(fields: [supplierId], references: [id])
+  quantity      Int          @default(0)
+  sizeBreakdown String       @default("") // e.g. "XS:100, S:300, M:400, L:200"
+  unitPrice     Float        @default(0)
   exFactoryDate DateTime?
   shipDate      DateTime?
-  status        String    @default("ISSUED") // ISSUED | IN_PRODUCTION | QC | SHIPPED | DELIVERED | CANCELLED
-  notes         String    @default("")
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  status        String       @default("ISSUED") // ISSUED | IN_PRODUCTION | QC | SHIPPED | DELIVERED | CANCELLED
+  notes         String       @default("")
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 
   wipUpdates WipUpdate[]
+
+  @@unique([orgId, poNumber])
 }
 
 model WipUpdate {
@@ -267,42 +329,44 @@ model WipUpdate {
 }
 
 model LinePlan {
-  id           Int    @id @default(autoincrement())
+  id           Int          @id @default(autoincrement())
+  orgId        Int
+  org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   season       String
   brand        String
-  targetStyles Int    @default(0)
-  targetUnits  Int    @default(0)
-  budget       Float  @default(0)
-  notes        String @default("")
+  targetStyles Int          @default(0)
+  targetUnits  Int          @default(0)
+  budget       Float        @default(0)
+  notes        String       @default("")
 
-  @@unique([season, brand])
+  @@unique([orgId, season, brand])
 }
 
 model BomLine {
-  id        Int      @id @default(autoincrement())
-  styleId   Int
-  style     Style    @relation(fields: [styleId], references: [id], onDelete: Cascade)
+  id         Int      @id @default(autoincrement())
+  styleId    Int
+  style      Style    @relation(fields: [styleId], references: [id], onDelete: Cascade)
   materialId Int
-  material  Material @relation(fields: [materialId], references: [id])
-  placement String   @default("") // e.g. Shell, Lining, Pocketing
-  colorScope String  @default("ALL") // ALL or a StyleColor code, e.g. BLK
-  sizeScope  String  @default("ALL") // ALL or a size label, e.g. M
-  wastePct   Float   @default(0) // cutting / handling waste allowance %
-  quantity  Float    @default(1)
-  unit      String   @default("m")
-  unitPrice Float    @default(0) // snapshot of material price at time of adding
-  notes     String   @default("")
-  createdAt DateTime @default(now())
+  material   Material @relation(fields: [materialId], references: [id])
+  placement  String   @default("") // e.g. Shell, Lining, Pocketing
+  colorScope String   @default("ALL") // ALL or a StyleColor code, e.g. BLK
+  sizeScope  String   @default("ALL") // ALL or a size label, e.g. M
+  wastePct   Float    @default(0) // cutting / handling waste allowance %
+  quantity   Float    @default(1)
+  unit       String   @default("m")
+  unitPrice  Float    @default(0) // snapshot of material price at time of adding
+  notes      String   @default("")
+  createdAt  DateTime @default(now())
 }
 
 model TechPack {
-  id           Int    @id @default(autoincrement())
-  version      Int    @default(1)
-  styleId      Int    @unique
-  style        Style  @relation(fields: [styleId], references: [id], onDelete: Cascade)
-  construction String @default("")
-  careInstructions String @default("")
-  measurements Measurement[]
+  id               Int           @id @default(autoincrement())
+  version          Int           @default(1)
+  styleId          Int           @unique
+  style            Style         @relation(fields: [styleId], references: [id], onDelete: Cascade)
+  construction     String        @default("")
+  careInstructions String        @default("")
+  measurements     Measurement[]
 }
 
 model Measurement {
@@ -317,31 +381,31 @@ model Measurement {
 }
 
 model Sample {
-  id           Int       @id @default(autoincrement())
-  styleId      Int
-  style        Style     @relation(fields: [styleId], references: [id], onDelete: Cascade)
-  type         String // PROTO | FIT | PP | SMS
-  status       String    @default("REQUESTED") // REQUESTED IN_PRODUCTION SHIPPED RECEIVED APPROVED REJECTED
-  supplierId   Int?
-  supplier     Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  size         String    @default("M")
-  quantity     Int       @default(1)
-  requestedAt  DateTime  @default(now())
-  dueDate      DateTime?
-  fittingComments String @default("")
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id              Int       @id @default(autoincrement())
+  styleId         Int
+  style           Style     @relation(fields: [styleId], references: [id], onDelete: Cascade)
+  type            String // PROTO | FIT | PP | SMS
+  status          String    @default("REQUESTED") // REQUESTED IN_PRODUCTION SHIPPED RECEIVED APPROVED REJECTED
+  supplierId      Int?
+  supplier        Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  size            String    @default("M")
+  quantity        Int       @default(1)
+  requestedAt     DateTime  @default(now())
+  dueDate         DateTime?
+  fittingComments String    @default("")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 }
 
 model Milestone {
-  id        Int       @id @default(autoincrement())
-  styleId   Int
-  style     Style     @relation(fields: [styleId], references: [id], onDelete: Cascade)
-  name      String
-  dueDate   DateTime
-  status    String    @default("PENDING") // PENDING IN_PROGRESS DONE
+  id          Int       @id @default(autoincrement())
+  styleId     Int
+  style       Style     @relation(fields: [styleId], references: [id], onDelete: Cascade)
+  name        String
+  dueDate     DateTime
+  status      String    @default("PENDING") // PENDING IN_PROGRESS DONE
   completedAt DateTime?
-  createdAt DateTime  @default(now())
+  createdAt   DateTime  @default(now())
 }
 
 model Comment {
@@ -355,29 +419,37 @@ model Comment {
 }
 
 model Activity {
-  id        Int      @id @default(autoincrement())
-  styleId   Int?
-  style     Style?   @relation(fields: [styleId], references: [id], onDelete: Cascade)
-  userId    Int?
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  action    String
-  detail    String   @default("")
-  createdAt DateTime @default(now())
+  id         Int           @id @default(autoincrement())
+  orgId      Int?
+  org        Organization? @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  entityType String        @default("")
+  entityId   Int?
+  styleId    Int?
+  style      Style?        @relation(fields: [styleId], references: [id], onDelete: Cascade)
+  userId     Int?
+  user       User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  detail     String        @default("")
+  createdAt  DateTime      @default(now())
 }
 
-/* ================= V3 models ================= */
+/**
+ * ================= V3 models =================
+ */
 
 model Attachment {
-  id           Int      @id @default(autoincrement())
+  id           Int          @id @default(autoincrement())
+  orgId        Int
+  org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   entityType   String // STYLE | SAMPLE
   entityId     Int
-  kind         String   @default("DOCUMENT") // PHOTO | DOCUMENT
+  kind         String       @default("DOCUMENT") // PHOTO | DOCUMENT
   filename     String // original file name
   url          String // public path, e.g. /uploads/style/xxx.png
   mime         String
-  size         Int      @default(0)
+  size         Int          @default(0)
   uploadedById Int?
-  createdAt    DateTime @default(now())
+  createdAt    DateTime     @default(now())
 }
 
 model Notification {
@@ -394,11 +466,13 @@ model Notification {
 }
 
 model Board {
-  id        Int      @id @default(autoincrement())
+  id        Int          @id @default(autoincrement())
+  orgId     Int
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
   name      String
-  season    String   @default("")
-  brand     String   @default("")
-  createdAt DateTime @default(now())
+  season    String       @default("")
+  brand     String       @default("")
+  createdAt DateTime     @default(now())
 
   items BoardItem[]
 }
@@ -415,22 +489,26 @@ model BoardItem {
 }
 
 model MaterialOrder {
-  id           Int       @id @default(autoincrement())
-  poNumber     String    @unique
+  id           Int          @id @default(autoincrement())
+  orgId        Int
+  org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  poNumber     String
   materialId   Int
-  material     Material  @relation(fields: [materialId], references: [id])
+  material     Material     @relation(fields: [materialId], references: [id])
   supplierId   Int
-  supplier     Supplier  @relation(fields: [supplierId], references: [id])
-  quantity     Float     @default(0)
-  receivedQty  Float     @default(0)
-  unit         String    @default("m")
-  unitPrice    Float     @default(0)
+  supplier     Supplier     @relation(fields: [supplierId], references: [id])
+  quantity     Float        @default(0)
+  receivedQty  Float        @default(0)
+  unit         String       @default("m")
+  unitPrice    Float        @default(0)
   orderDate    DateTime?
   expectedDate DateTime?
-  status       String    @default("DRAFT") // DRAFT | ORDERED | PARTIALLY_RECEIVED | RECEIVED | CANCELLED
-  notes        String    @default("")
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  status       String       @default("DRAFT") // DRAFT | ORDERED | PARTIALLY_RECEIVED | RECEIVED | CANCELLED
+  notes        String       @default("")
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@unique([orgId, poNumber])
 }
 
 model PackagingItem {
@@ -460,11 +538,15 @@ model PackagingProof {
 }
 
 model CurrencyRate {
-  id        Int      @id @default(autoincrement())
-  code      String   @unique // EUR | GBP | CNY | IDR (base is USD = 1)
-  name      String   @default("")
+  id        Int          @id @default(autoincrement())
+  orgId     Int
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  code      String // EUR | GBP | CNY | IDR (base is USD = 1)
+  name      String       @default("")
   rate      Float // units of this currency per 1 USD
-  updatedAt DateTime @updatedAt
+  updatedAt DateTime     @updatedAt
+
+  @@unique([orgId, code])
 }
 
 model UserPreference {
@@ -475,8 +557,12 @@ model UserPreference {
 }
 
 model WorkflowTemplate {
-  id         Int      @id @default(autoincrement())
-  entityType String   @unique // STYLE | TECHPACK | SAMPLE | COSTSCENARIO
-  steps      String   @default("[]") // JSON: [{name, approverRole}]
-  updatedAt  DateTime @updatedAt
+  id         Int          @id @default(autoincrement())
+  orgId      Int
+  org        Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  entityType String // STYLE | TECHPACK | SAMPLE | COSTSCENARIO
+  steps      String       @default("[]") // JSON: [{name, approverRole}]
+  updatedAt  DateTime     @updatedAt
+
+  @@unique([orgId, entityType])
 }

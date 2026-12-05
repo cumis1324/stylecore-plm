@@ -3,11 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { assertPermission } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
 
 export async function createMilestoneAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const styleId = Number(formData.get("styleId"));
+  const style = await prisma.style.findFirst({ where: { id: styleId, orgId: user.orgId } });
+  if (!style) throw new Error("Style not found");
   const due = String(formData.get("dueDate") || "");
   if (!due) return;
   const m = await prisma.milestone.create({
@@ -26,7 +30,10 @@ export async function createMilestoneAction(formData: FormData) {
 
 export async function updateMilestoneStatusAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const id = Number(formData.get("id"));
+  const existing = await prisma.milestone.findUnique({ where: { id }, include: { style: true } });
+  if (!existing || existing.style.orgId !== user.orgId) throw new Error("Milestone not found");
   const status = String(formData.get("status"));
   const m = await prisma.milestone.update({
     where: { id },
@@ -39,10 +46,11 @@ export async function updateMilestoneStatusAction(formData: FormData) {
 }
 
 export async function deleteMilestoneAction(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const id = Number(formData.get("id"));
-  const m = await prisma.milestone.findUnique({ where: { id } });
-  if (!m) return;
+  const m = await prisma.milestone.findUnique({ where: { id }, include: { style: true } });
+  if (!m || m.style.orgId !== user.orgId) return;
   await prisma.milestone.delete({ where: { id } });
   revalidatePath("/calendar");
   revalidatePath(`/styles/${m.styleId}`);

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { assertPermission } from "@/lib/permissions";
 
 function parseDate(v: FormDataEntryValue | null): Date | null {
   const s = String(v || "").trim();
@@ -21,16 +22,18 @@ function statusFor(quantity: number, receivedQty: number, current: string): stri
 }
 
 export async function createMaterialOrderAction(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await assertPermission(user, "ORDERS", "EDIT");
   const materialId = Number(formData.get("materialId"));
-  const material = await prisma.material.findUnique({ where: { id: materialId } });
+  const material = await prisma.material.findFirst({ where: { id: materialId, orgId: user.orgId } });
   if (!material) throw new Error("Material not found");
-  const count = await prisma.materialOrder.count();
+  const count = await prisma.materialOrder.count({ where: { orgId: user.orgId } });
   const quantity = num(formData.get("quantity"));
   const receivedQty = Math.min(num(formData.get("receivedQty")), quantity);
   const statusRaw = String(formData.get("status") || "ORDERED");
   await prisma.materialOrder.create({
     data: {
+      orgId: user.orgId,
       poNumber: `MPO-${String(count + 1).padStart(4, "0")}`,
       materialId,
       supplierId: Number(formData.get("supplierId")) || material.supplierId || 0,
@@ -48,10 +51,11 @@ export async function createMaterialOrderAction(formData: FormData) {
 }
 
 export async function receiveMaterialOrderAction(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await assertPermission(user, "ORDERS", "EDIT");
   const id = Number(formData.get("id"));
   const add = num(formData.get("receiveQty"));
-  const order = await prisma.materialOrder.findUnique({ where: { id } });
+  const order = await prisma.materialOrder.findFirst({ where: { id, orgId: user.orgId } });
   if (!order || add <= 0) return;
   const receivedQty = Math.min(order.quantity, order.receivedQty + add);
   await prisma.materialOrder.update({
@@ -62,10 +66,11 @@ export async function receiveMaterialOrderAction(formData: FormData) {
 }
 
 export async function updateMaterialOrderStatusAction(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await assertPermission(user, "ORDERS", "EDIT");
   const id = Number(formData.get("id"));
   const status = String(formData.get("status"));
-  const order = await prisma.materialOrder.findUnique({ where: { id } });
+  const order = await prisma.materialOrder.findFirst({ where: { id, orgId: user.orgId } });
   if (!order) return;
   await prisma.materialOrder.update({
     where: { id },
@@ -78,8 +83,11 @@ export async function updateMaterialOrderStatusAction(formData: FormData) {
 }
 
 export async function deleteMaterialOrderAction(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await assertPermission(user, "ORDERS", "EDIT");
   const id = Number(formData.get("id"));
+  const existing = await prisma.materialOrder.findFirst({ where: { id, orgId: user.orgId } });
+  if (!existing) return;
   await prisma.materialOrder.delete({ where: { id } });
   revalidatePath("/material-orders");
 }

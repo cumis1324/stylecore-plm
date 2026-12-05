@@ -4,12 +4,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { assertPermission } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
 
 export async function createBoardAction(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await assertPermission(user, "BOARDS", "EDIT");
   const board = await prisma.board.create({
     data: {
+      orgId: user.orgId,
       name: String(formData.get("name") || "Untitled board").trim(),
       season: String(formData.get("season") || ""),
       brand: String(formData.get("brand") || ""),
@@ -20,18 +23,24 @@ export async function createBoardAction(formData: FormData) {
 }
 
 export async function deleteBoardAction(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await assertPermission(user, "BOARDS", "EDIT");
   const id = Number(formData.get("id"));
+  const existing = await prisma.board.findFirst({ where: { id, orgId: user.orgId } });
+  if (!existing) throw new Error("Board not found");
   await prisma.board.delete({ where: { id } });
   revalidatePath("/boards");
   redirect("/boards");
 }
 
 export async function addStyleToBoardAction(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await assertPermission(user, "BOARDS", "EDIT");
   const boardId = Number(formData.get("boardId"));
   const styleId = Number(formData.get("styleId"));
-  const style = await prisma.style.findUnique({ where: { id: styleId } });
+  const board = await prisma.board.findFirst({ where: { id: boardId, orgId: user.orgId } });
+  if (!board) return;
+  const style = await prisma.style.findFirst({ where: { id: styleId, orgId: user.orgId } });
   if (!style) return;
   const siblings = await prisma.boardItem.findMany({
     where: { boardId },
@@ -48,7 +57,10 @@ export async function addStyleToBoardAction(formData: FormData) {
 }
 
 export async function removeStyleFromBoardAction(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await assertPermission(user, "BOARDS", "EDIT");
+  const board = await prisma.board.findFirst({ where: { id: Number(formData.get("boardId")), orgId: user.orgId } });
+  if (!board) return;
   const boardId = Number(formData.get("boardId"));
   const styleId = Number(formData.get("styleId"));
   await prisma.boardItem.deleteMany({ where: { boardId, styleId } });
@@ -66,7 +78,10 @@ export async function moveBoardStyleAction(
   beforeStyleId: number | null
 ): Promise<{ ok: boolean }> {
   const user = await requireUser();
-  const style = await prisma.style.findUnique({ where: { id: styleId } });
+  await assertPermission(user, "BOARDS", "EDIT");
+  const board = await prisma.board.findFirst({ where: { id: boardId, orgId: user.orgId } });
+  if (!board) return { ok: false };
+  const style = await prisma.style.findFirst({ where: { id: styleId, orgId: user.orgId } });
   if (!style) return { ok: false };
   const oldStatus = style.status;
 

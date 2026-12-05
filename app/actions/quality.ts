@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { assertPermission } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
 
 function parseDate(v: FormDataEntryValue | null): Date | null {
@@ -12,9 +13,11 @@ function parseDate(v: FormDataEntryValue | null): Date | null {
 
 export async function createQualityItemAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "QUALITY", "EDIT");
   const styleId = Number(formData.get("styleId")) || null;
   const item = await prisma.qualityItem.create({
     data: {
+      orgId: user.orgId,
       type: String(formData.get("type") || "LAB_DIP"),
       title: String(formData.get("title") || "Quality item").trim(),
       styleId,
@@ -32,7 +35,10 @@ export async function createQualityItemAction(formData: FormData) {
 
 export async function updateQualityItemAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "QUALITY", "EDIT");
   const id = Number(formData.get("id"));
+  const existing = await prisma.qualityItem.findFirst({ where: { id, orgId: user.orgId } });
+  if (!existing) throw new Error("Quality item not found");
   const item = await prisma.qualityItem.update({
     where: { id },
     data: {
@@ -50,8 +56,11 @@ export async function updateQualityItemAction(formData: FormData) {
 }
 
 export async function deleteQualityItemAction(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await assertPermission(user, "QUALITY", "EDIT");
   const id = Number(formData.get("id"));
+  const existing = await prisma.qualityItem.findFirst({ where: { id, orgId: user.orgId } });
+  if (!existing) throw new Error("Quality item not found");
   await prisma.qualityItem.delete({ where: { id } });
   revalidatePath("/quality");
 }

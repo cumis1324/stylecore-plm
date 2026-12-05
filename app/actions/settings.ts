@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { assertPermission } from "@/lib/permissions";
 import { CURRENCIES, ROLES } from "@/lib/constants";
 import { CURRENCY_COOKIE } from "@/lib/currency";
 
@@ -15,13 +16,14 @@ function requireAdmin(role: string) {
 export async function saveCurrencyRatesAction(formData: FormData) {
   const user = await requireUser();
   requireAdmin(user.role);
+  await assertPermission(user, "SETTINGS", "EDIT");
   for (const c of CURRENCIES) {
     if (c.code === "USD") continue;
     const raw = parseFloat(String(formData.get(`rate_${c.code}`) || ""));
     if (!Number.isFinite(raw) || raw <= 0) continue;
     await prisma.currencyRate.upsert({
-      where: { code: c.code },
-      create: { code: c.code, name: c.name, rate: raw },
+      where: { orgId_code: { orgId: user.orgId, code: c.code } },
+      create: { orgId: user.orgId, code: c.code, name: c.name, rate: raw },
       update: { rate: raw },
     });
   }
@@ -45,6 +47,7 @@ export async function setCurrencyAction(formData: FormData) {
 export async function saveWorkflowTemplateAction(formData: FormData) {
   const user = await requireUser();
   requireAdmin(user.role);
+  await assertPermission(user, "SETTINGS", "EDIT");
   const entityType = String(formData.get("entityType") || "");
   const raw = String(formData.get("stepsText") || "");
   const steps = raw
@@ -57,8 +60,8 @@ export async function saveWorkflowTemplateAction(formData: FormData) {
       return { name: name || "Approval step", approverRole: role };
     });
   await prisma.workflowTemplate.upsert({
-    where: { entityType },
-    create: { entityType, steps: JSON.stringify(steps) },
+    where: { orgId_entityType: { orgId: user.orgId, entityType } },
+    create: { orgId: user.orgId, entityType, steps: JSON.stringify(steps) },
     update: { steps: JSON.stringify(steps) },
   });
   revalidatePath("/settings");

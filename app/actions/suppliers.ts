@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { assertPermission } from "@/lib/permissions";
 
 function data(formData: FormData) {
   return {
@@ -18,23 +19,30 @@ function data(formData: FormData) {
 }
 
 export async function createSupplierAction(formData: FormData) {
-  await requireUser();
-  await prisma.supplier.create({ data: data(formData) });
+  const user = await requireUser();
+  await assertPermission(user, "SUPPLIERS", "EDIT");
+  await prisma.supplier.create({ data: { ...data(formData), orgId: user.orgId } });
   revalidatePath("/suppliers");
   redirect("/suppliers");
 }
 
 export async function updateSupplierAction(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await assertPermission(user, "SUPPLIERS", "EDIT");
   const id = Number(formData.get("id"));
+  const existing = await prisma.supplier.findFirst({ where: { id, orgId: user.orgId } });
+  if (!existing) throw new Error("Supplier not found");
   await prisma.supplier.update({ where: { id }, data: data(formData) });
   revalidatePath("/suppliers");
   redirect("/suppliers");
 }
 
 export async function deleteSupplierAction(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await assertPermission(user, "SUPPLIERS", "EDIT");
   const id = Number(formData.get("id"));
+  const existing = await prisma.supplier.findFirst({ where: { id, orgId: user.orgId } });
+  if (!existing) throw new Error("Supplier not found");
   await prisma.supplier.delete({ where: { id } });
   revalidatePath("/suppliers");
   redirect("/suppliers");

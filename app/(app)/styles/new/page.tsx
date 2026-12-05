@@ -3,10 +3,12 @@ import Link from "next/link";
 import { createStyleAction } from "@/app/actions/styles";
 import StyleForm from "@/components/StyleForm";
 import { Card, PageHeader } from "@/components/ui";
+import { requirePermission } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "New style" };
 
-export default function NewStylePage() {
+export default async function NewStylePage() {
+  await requirePermission("STYLES", "EDIT");
   return (
     <div className="max-w-3xl">
       <PageHeader title="New style" subtitle="Create a product in the line plan. A blank tech pack is created automatically." />

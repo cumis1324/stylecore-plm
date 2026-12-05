@@ -5,23 +5,28 @@ import { prisma } from "@/lib/prisma";
 import { addQuoteAction, awardQuoteAction, updateRfqStatusAction } from "@/app/actions/costing";
 import { fmtDate, money, RFQ_STATUSES, RFQ_STATUS_LABELS } from "@/lib/constants";
 import { Badge, Card, Field, PageHeader, StatusBadge, inputCls } from "@/components/ui";
+import { getCurrentUser } from "@/lib/auth";
+import { requirePermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  const rfq = await prisma.rfq.findUnique({ where: { id: Number(id) } });
+  const user = await getCurrentUser();
+  if (!user) return { title: "RFQ" };
+  const rfq = await prisma.rfq.findFirst({ where: { id: Number(id), orgId: user.orgId } });
   return { title: rfq ? `${rfq.code} — RFQ` : "RFQ" };
 }
 
 export default async function RfqDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requirePermission("STYLES", "VIEW");
   const { id } = await params;
   const [rfq, suppliers] = await Promise.all([
-    prisma.rfq.findUnique({
-      where: { id: Number(id) },
+    prisma.rfq.findFirst({
+      where: { id: Number(id), orgId: user.orgId },
       include: { style: true, quotes: { include: { supplier: true }, orderBy: { unitPrice: "asc" } } },
     }),
-    prisma.supplier.findMany({ orderBy: { name: "asc" } }),
+    prisma.supplier.findMany({ where: { orgId: user.orgId }, orderBy: { name: "asc" } }),
   ]);
   if (!rfq) notFound();
   const best = rfq.quotes.length ? Math.min(...rfq.quotes.map((q) => q.unitPrice)) : null;

@@ -4,17 +4,20 @@ import { prisma } from "@/lib/prisma";
 import { createRfqAction } from "@/app/actions/costing";
 import { fmtDate, isOverdue, money } from "@/lib/constants";
 import { Card, Field, PageHeader, StatusBadge, inputCls } from "@/components/ui";
+import { requirePermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "RFQs & Costing" };
 
 export default async function RfqsPage() {
+  const user = await requirePermission("STYLES", "VIEW");
   const [rfqs, styles] = await Promise.all([
     prisma.rfq.findMany({
+      where: { orgId: user.orgId },
       include: { style: true, quotes: { include: { supplier: true } } },
       orderBy: { createdAt: "desc" },
     }),
-    prisma.style.findMany({ orderBy: { styleNumber: "asc" } }),
+    prisma.style.findMany({ where: { orgId: user.orgId }, orderBy: { styleNumber: "asc" } }),
   ]);
 
   return (

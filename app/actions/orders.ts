@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { assertPermission } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
 
 function num(v: FormDataEntryValue | null, fallback = 0): number {
@@ -19,12 +20,16 @@ import { breakdownTotal } from "@/lib/po";
 
 export async function createPoAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "ORDERS", "EDIT");
   const styleId = Number(formData.get("styleId"));
+  const style = await prisma.style.findFirst({ where: { id: styleId, orgId: user.orgId } });
+  if (!style) throw new Error("Style not found");
   const breakdown = String(formData.get("sizeBreakdown") || "").trim();
   const fromBreakdown = breakdownTotal(breakdown);
-  const count = await prisma.purchaseOrder.count();
+  const count = await prisma.purchaseOrder.count({ where: { orgId: user.orgId } });
   const po = await prisma.purchaseOrder.create({
     data: {
+      orgId: user.orgId,
       poNumber: String(formData.get("poNumber") || "").trim() || `PO-${2600 + count + 1}`,
       styleId,
       supplierId: Number(formData.get("supplierId")),
@@ -46,8 +51,11 @@ export async function createPoAction(formData: FormData) {
 
 export async function updatePoStatusAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "ORDERS", "EDIT");
   const id = Number(formData.get("id"));
   const status = String(formData.get("status"));
+  const existing = await prisma.purchaseOrder.findFirst({ where: { id, orgId: user.orgId } });
+  if (!existing) throw new Error("Purchase order not found");
   const po = await prisma.purchaseOrder.update({ where: { id }, data: { status } });
   await logActivity(po.styleId, user.id, "PO_UPDATED", `${po.poNumber} status → ${status}`);
   revalidatePath("/orders");
@@ -58,7 +66,7 @@ export async function addWipUpdateAction(formData: FormData) {
   const user = await requireUser();
   const poId = Number(formData.get("poId"));
   // supplier-role users may only post WIP on their own POs
-  const po = await prisma.purchaseOrder.findUnique({ where: { id: poId } });
+  const po = await prisma.purchaseOrder.findFirst({ where: { id: poId, orgId: user.orgId } });
   if (!po) return;
   if (user.role === "SUPPLIER" && user.supplierId !== po.supplierId) {
     throw new Error("Suppliers can only update their own purchase orders");
@@ -81,8 +89,11 @@ export async function addWipUpdateAction(formData: FormData) {
 }
 
 export async function deletePoAction(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await assertPermission(user, "ORDERS", "EDIT");
   const id = Number(formData.get("id"));
+  const existing = await prisma.purchaseOrder.findFirst({ where: { id, orgId: user.orgId } });
+  if (!existing) throw new Error("Purchase order not found");
   await prisma.purchaseOrder.delete({ where: { id } });
   revalidatePath("/orders");
   revalidatePath("/line-plan");

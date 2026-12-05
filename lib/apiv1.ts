@@ -1,4 +1,22 @@
 import { bomTotal } from "./activity";
+import { prisma } from "./prisma";
+
+/**
+ * Resolve the single organization the instance-level REST API v1 serves.
+ * The API key is not tenant-bound, so the org is chosen once per request
+ * from configuration: the organization whose slug matches
+ * `process.env.API_ORG_SLUG` when set (and found), otherwise the first
+ * organization by id. Returns null when no organization exists yet.
+ * All api/v1 queries must be scoped with this org's id.
+ */
+export async function getApiOrg() {
+  const slug = process.env.API_ORG_SLUG;
+  if (slug) {
+    const org = await prisma.organization.findUnique({ where: { slug } });
+    if (org) return org;
+  }
+  return prisma.organization.findFirst({ orderBy: { id: "asc" } });
+}
 
 /** JSON serializer for a style in REST API v1 responses. */
 export function styleJson(s: {

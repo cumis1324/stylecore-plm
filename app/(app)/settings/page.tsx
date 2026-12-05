@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
-import { requireUser } from "@/lib/auth";
+import Link from "next/link";
+import { requirePermission } from "@/lib/permissions";
 import { saveCurrencyRatesAction, saveWorkflowTemplateAction, setCurrencyAction } from "@/app/actions/settings";
 import { getDisplayCurrency, getRates } from "@/lib/currency";
 import { parseTemplateSteps } from "@/lib/approvals";
@@ -11,12 +12,12 @@ export const metadata: Metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
-  const user = await requireUser();
+  const user = await requirePermission("SETTINGS", "VIEW");
   const isAdmin = user.role === "ADMIN";
   const [rates, displayCurrency, templates] = await Promise.all([
-    getRates(),
+    getRates(user.orgId),
     getDisplayCurrency(),
-    prisma.workflowTemplate.findMany(),
+    prisma.workflowTemplate.findMany({ where: { orgId: user.orgId } }),
   ]);
   const tplByType = new Map(templates.map((t) => [t.entityType, t]));
 
@@ -26,6 +27,18 @@ export default async function SettingsPage() {
         title="Settings"
         subtitle="Display currency, FX rates and approval workflow templates."
       />
+
+      <div className="mb-6 flex flex-wrap gap-2">
+        {isAdmin && (
+          <>
+            <Link href="/settings/users" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Users</Link>
+            <Link href="/settings/permissions" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Permissions</Link>
+            <Link href="/settings/audit" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Audit log</Link>
+            <Link href="/settings/backup" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Backup &amp; restore</Link>
+          </>
+        )}
+        <Link href="/settings/password" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Change password</Link>
+      </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card className="h-fit p-5">

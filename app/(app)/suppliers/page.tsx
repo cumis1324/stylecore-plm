@@ -3,6 +3,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { createSupplierAction, updateSupplierAction, deleteSupplierAction } from "@/app/actions/suppliers";
 import { Card, Field, PageHeader, Stars, inputCls } from "@/components/ui";
+import { requirePermission } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Suppliers" };
 export const dynamic = "force-dynamic";
@@ -45,8 +46,10 @@ export default async function SuppliersPage({
 }: {
   searchParams: Promise<{ edit?: string }>;
 }) {
+  const user = await requirePermission("SUPPLIERS", "VIEW");
   const { edit = "" } = await searchParams;
   const suppliers = await prisma.supplier.findMany({
+    where: { orgId: user.orgId },
     include: { _count: { select: { materials: true, samples: true } } },
     orderBy: { rating: "desc" },
   });

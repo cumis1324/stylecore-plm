@@ -12,12 +12,13 @@ function sign(payload: string): string {
 export interface SessionData {
   uid: number;
   role: string;
+  orgId: number;
   supplierId: number | null;
 }
 
-export function createSessionToken(user: { id: number; role: string; supplierId: number | null }): string {
+export function createSessionToken(user: { id: number; role: string; orgId: number; supplierId: number | null }): string {
   const payload = Buffer.from(
-    JSON.stringify({ uid: user.id, role: user.role, supplierId: user.supplierId ?? null, iat: Date.now() })
+    JSON.stringify({ uid: user.id, role: user.role, orgId: user.orgId, supplierId: user.supplierId ?? null, iat: Date.now() })
   ).toString("base64url");
   return `${payload}.${sign(payload)}`;
 }
@@ -35,7 +36,12 @@ export function verifySessionToken(token: string | undefined): SessionData | nul
     if (typeof data.uid !== "number") return null;
     // sessions expire after 7 days
     if (Date.now() - data.iat > 7 * 24 * 3600 * 1000) return null;
-    return { uid: data.uid, role: String(data.role || ""), supplierId: typeof data.supplierId === "number" ? data.supplierId : null };
+    return {
+      uid: data.uid,
+      role: String(data.role || ""),
+      orgId: typeof data.orgId === "number" ? data.orgId : 0,
+      supplierId: typeof data.supplierId === "number" ? data.supplierId : null,
+    };
   } catch {
     return null;
   }
@@ -45,7 +51,13 @@ export async function getCurrentUser() {
   const store = await cookies();
   const session = verifySessionToken(store.get(COOKIE)?.value);
   if (!session) return null;
-  return prisma.user.findUnique({ where: { id: session.uid }, include: { supplier: true } });
+  const user = await prisma.user.findUnique({
+    where: { id: session.uid },
+    include: { supplier: true, org: true },
+  });
+  // Deactivated accounts lose access immediately, even with a live cookie.
+  if (!user || !user.active) return null;
+  return user;
 }
 
 export async function requireUser() {

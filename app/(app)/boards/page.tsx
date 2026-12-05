@@ -4,12 +4,15 @@ import { prisma } from "@/lib/prisma";
 import { createBoardAction, deleteBoardAction } from "@/app/actions/boards";
 import { BRANDS, fmtDate, SEASONS } from "@/lib/constants";
 import { Card, Field, PageHeader, PrimaryLink, inputCls } from "@/components/ui";
+import { requirePermission } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Visual Boards" };
 export const dynamic = "force-dynamic";
 
 export default async function BoardsPage() {
+  const user = await requirePermission("BOARDS", "VIEW");
   const boards = await prisma.board.findMany({
+    where: { orgId: user.orgId },
     orderBy: { createdAt: "desc" },
     include: { items: { include: { style: true } } },
   });

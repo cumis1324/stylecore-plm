@@ -5,6 +5,7 @@ import { createPoAction, updatePoStatusAction, addWipUpdateAction, deletePoActio
 import { fmtDate, money, PO_STATUSES, PO_STATUS_LABELS, WIP_STAGES } from "@/lib/constants";
 import { breakdownPairs } from "@/lib/po";
 import { Badge, Card, Field, PageHeader, StatusBadge, inputCls } from "@/components/ui";
+import { requirePermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Purchase Orders & WIP" };
@@ -12,13 +13,15 @@ export const metadata: Metadata = { title: "Purchase Orders & WIP" };
 const selectSm = "rounded-md border border-slate-300 px-2 py-1 text-xs";
 
 export default async function OrdersPage() {
+  const user = await requirePermission("ORDERS", "VIEW");
   const [pos, styles, suppliers] = await Promise.all([
     prisma.purchaseOrder.findMany({
+      where: { orgId: user.orgId },
       include: { style: true, supplier: true, wipUpdates: { orderBy: { createdAt: "desc" } } },
       orderBy: { createdAt: "desc" },
     }),
-    prisma.style.findMany({ orderBy: { styleNumber: "asc" } }),
-    prisma.supplier.findMany({ orderBy: { name: "asc" } }),
+    prisma.style.findMany({ where: { orgId: user.orgId }, orderBy: { styleNumber: "asc" } }),
+    prisma.supplier.findMany({ where: { orgId: user.orgId }, orderBy: { name: "asc" } }),
   ]);
   const totalUnits = pos.filter((p) => p.status !== "CANCELLED").reduce((s, p) => s + p.quantity, 0);
   const totalValue = pos.filter((p) => p.status !== "CANCELLED").reduce((s, p) => s + p.quantity * p.unitPrice, 0);

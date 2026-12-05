@@ -43,6 +43,13 @@ export async function POST(request: Request) {
   if (!["STYLE", "SAMPLE"].includes(entityType) || !Number.isFinite(entityId)) {
     return back("uploadError=Invalid+upload+target");
   }
+  // Parent must belong to the user's org (Sample has no orgId; scope via its style).
+  const parentOk =
+    entityType === "STYLE"
+      ? await prisma.style.findFirst({ where: { id: entityId, orgId: user.orgId }, select: { id: true } })
+      : await prisma.sample.findFirst({ where: { id: entityId, style: { orgId: user.orgId } }, select: { id: true } });
+  if (!parentOk) return back("uploadError=Upload+target+not+found");
+
   if (file.size > MAX_BYTES) return back("uploadError=File+too+large+(max+5+MB)");
   const mime = file.type || "application/octet-stream";
   if (!ALLOWED_MIME.has(mime)) return back(`uploadError=File+type+not+allowed+(${encodeURIComponent(mime)})`);
@@ -56,6 +63,7 @@ export async function POST(request: Request) {
 
   const attachment = await prisma.attachment.create({
     data: {
+      orgId: user.orgId,
       entityType,
       entityId,
       kind: mime.startsWith("image/") ? "PHOTO" : "DOCUMENT",

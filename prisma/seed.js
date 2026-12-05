@@ -42,47 +42,68 @@ async function main() {
   await prisma.style.deleteMany();
   await prisma.material.deleteMany();
   await prisma.supplier.deleteMany();
+  await prisma.rolePermission.deleteMany();
   await prisma.user.deleteMany();
+  await prisma.organization.deleteMany();
 
   const pw = (plain) => bcrypt.hashSync(plain, 10);
 
+  const demoOrg = await prisma.organization.create({
+    data: { name: "StyleCore Demo Co", slug: "stylecore-demo" },
+  });
+
+  const DEFAULT_PERMISSIONS = {
+    ADMIN: { STYLES: "EDIT", MATERIALS: "EDIT", SAMPLES: "EDIT", SUPPLIERS: "EDIT", ORDERS: "EDIT", QUALITY: "EDIT", BOARDS: "EDIT", REPORTS: "EDIT", SETTINGS: "EDIT" },
+    MERCHANDISER: { STYLES: "EDIT", MATERIALS: "EDIT", SAMPLES: "EDIT", SUPPLIERS: "EDIT", ORDERS: "EDIT", QUALITY: "EDIT", BOARDS: "EDIT", REPORTS: "VIEW", SETTINGS: "VIEW" },
+    DESIGNER: { STYLES: "EDIT", MATERIALS: "VIEW", SAMPLES: "EDIT", SUPPLIERS: "VIEW", ORDERS: "VIEW", QUALITY: "EDIT", BOARDS: "EDIT", REPORTS: "VIEW", SETTINGS: "VIEW" },
+    SUPPLIER: { STYLES: "NONE", MATERIALS: "NONE", SAMPLES: "NONE", SUPPLIERS: "NONE", ORDERS: "NONE", QUALITY: "NONE", BOARDS: "NONE", REPORTS: "NONE", SETTINGS: "NONE" },
+  };
+  async function seedPermissions(orgId) {
+    for (const [role, modules] of Object.entries(DEFAULT_PERMISSIONS)) {
+      for (const [module, level] of Object.entries(modules)) {
+        await prisma.rolePermission.create({ data: { orgId, role, module, level } });
+      }
+    }
+  }
+  await seedPermissions(demoOrg.id);
+
   const admin = await prisma.user.create({
-    data: { name: "Ava Prameswari", email: "admin@stylecore.demo", password: pw("admin123"), role: "ADMIN" },
+    data: { orgId: demoOrg.id, name: "Ava Prameswari", email: "admin@stylecore.demo", password: pw("admin123"), role: "ADMIN" },
   });
   const merch = await prisma.user.create({
-    data: { name: "Marco Chen", email: "merch@stylecore.demo", password: pw("merch123"), role: "MERCHANDISER" },
+    data: { orgId: demoOrg.id, name: "Marco Chen", email: "merch@stylecore.demo", password: pw("merch123"), role: "MERCHANDISER" },
   });
   const designer = await prisma.user.create({
-    data: { name: "Lena Vogt", email: "design@stylecore.demo", password: pw("design123"), role: "DESIGNER" },
+    data: { orgId: demoOrg.id, name: "Lena Vogt", email: "design@stylecore.demo", password: pw("design123"), role: "DESIGNER" },
   });
   const supplierUser = await prisma.user.create({
-    data: { name: "Ravi Patel", email: "supplier@stylecore.demo", password: pw("supplier123"), role: "SUPPLIER" },
+    data: { orgId: demoOrg.id, name: "Ravi Patel", email: "supplier@stylecore.demo", password: pw("supplier123"), role: "SUPPLIER" },
   });
 
   const supJakarta = await prisma.supplier.create({
     data: {
-      name: "PT Garment Indo Prima", country: "Indonesia", contactName: "Budi Santoso",
+      orgId: demoOrg.id, name: "PT Garment Indo Prima", country: "Indonesia", contactName: "Budi Santoso",
       contactEmail: "budi@garmentindoprima.co.id", phone: "+62 21 555 0142", rating: 4.5,
       notes: "Main CMT partner for dresses and shirting. MOQ 300 pcs/style.",
     },
   });
   const supDhaka = await prisma.supplier.create({
     data: {
-      name: "Dhaka Knit Composite Ltd", country: "Bangladesh", contactName: "Farhana Rahman",
+      orgId: demoOrg.id, name: "Dhaka Knit Composite Ltd", country: "Bangladesh", contactName: "Farhana Rahman",
       contactEmail: "farhana@dhakaknit.com.bd", phone: "+880 2 881 2233", rating: 4.2,
       notes: "Knitwear specialist, GOTS-certified yarns available.",
     },
   });
   const supShenzhen = await prisma.supplier.create({
     data: {
-      name: "Shenzhen Bright Trims Co.", country: "China", contactName: "Li Wei",
+      orgId: demoOrg.id, name: "Shenzhen Bright Trims Co.", country: "China", contactName: "Li Wei",
       contactEmail: "liwei@brighttrims.cn", phone: "+86 755 8890 1122", rating: 4.0,
       notes: "Buttons, zippers and labels. Fast sampling, 5-day trim lead time.",
     },
   });
   const supIstanbul = await prisma.supplier.create({
     data: {
-      name: "Istanbul Denim Works", country: "Turkey", contactName: "Elif Yilmaz",
+      orgId: demoOrg.id, name: "Istanbul Denim Works", country: "Turkey", contactName: "Elif Yilmaz",
       contactEmail: "elif@istanbuldenim.com.tr", phone: "+90 212 456 7788", rating: 4.8,
       notes: "Premium denim mill and laundry. Laser + ozone wash capability.",
     },
@@ -125,7 +146,7 @@ async function main() {
   };
   const materials = {};
   for (const m of materialsData) {
-    materials[m.code] = await prisma.material.create({ data: { ...m, ...(sustainabilityByCode[m.code] ?? {}) } });
+    materials[m.code] = await prisma.material.create({ data: { ...m, ...(sustainabilityByCode[m.code] ?? {}), orgId: demoOrg.id } });
   }
 
   const stylesData = [
@@ -141,7 +162,7 @@ async function main() {
   ];
   const styles = {};
   for (const s of stylesData) {
-    styles[s.styleNumber] = await prisma.style.create({ data: s });
+    styles[s.styleNumber] = await prisma.style.create({ data: { ...s, orgId: demoOrg.id } });
   }
 
   const bom = [
@@ -258,7 +279,7 @@ async function main() {
     ["SB-2607", admin.id, "STATUS_CHANGED", "Status changed PRODUCTION → COMPLETED."],
   ];
   for (const [styleNo, userId, action, detail] of activityData) {
-    await prisma.activity.create({ data: { styleId: styles[styleNo].id, userId, action, detail } });
+    await prisma.activity.create({ data: { styleId: styles[styleNo].id, userId, action, detail, orgId: demoOrg.id, entityType: "STYLE", entityId: styles[styleNo].id } });
   }
 
   /* ================= V2 data ================= */
@@ -335,7 +356,7 @@ async function main() {
   // --- RFQ with 3 quotes on AN-2602 ---
   const rfq = await prisma.rfq.create({
     data: {
-      code: "RFQ-0001", styleId: styles["AN-2602"].id,
+      orgId: demoOrg.id, code: "RFQ-0001", styleId: styles["AN-2602"].id,
       title: "AW26 blazer bulk costing — 3 factories", status: "QUOTES_RECEIVED",
       dueDate: d(10), notes: "Target 1,200 units across 2 colorways. Quotes must include half-canvas construction.",
     },
@@ -345,7 +366,7 @@ async function main() {
   await prisma.rfqQuote.create({ data: { rfqId: rfq.id, supplierId: supDhaka.id, unitPrice: 84.75, moq: 1000, leadTimeDays: 75, notes: "Best price; tailoring line is new — audit required before award.", status: "SUBMITTED" } });
   const rfq2 = await prisma.rfq.create({
     data: {
-      code: "RFQ-0002", styleId: styles["NL-2609"].id,
+      orgId: demoOrg.id, code: "RFQ-0002", styleId: styles["NL-2609"].id,
       title: "Gilet quilting + make — round 2", status: "OPEN",
       dueDate: d(16), notes: "Recycled fill supplied by Dhaka Knit; quote make + quilting only.",
     },
@@ -356,7 +377,7 @@ async function main() {
   // --- Approvals in mixed states ---
   await prisma.approval.create({
     data: {
-      entityType: "SAMPLE", entityId: 1, entityLabel: "AN-2601 Proto sample", styleId: styles["AN-2601"].id,
+      orgId: demoOrg.id, entityType: "SAMPLE", entityId: 1, entityLabel: "AN-2601 Proto sample", styleId: styles["AN-2601"].id,
       title: "Proto sample sign-off — AN-2601", steps: "Design review → Fit check → Final sign-off",
       approverRole: "DESIGNER", status: "APPROVED", comment: "Approved with strap length -1cm noted for fit sample.",
       requestedById: designer.id, decidedById: designer.id, decidedAt: d(-38),
@@ -364,7 +385,7 @@ async function main() {
   });
   await prisma.approval.create({
     data: {
-      entityType: "TECHPACK", entityId: tp1.id, entityLabel: "AN-2601 Tech Pack v1", styleId: styles["AN-2601"].id,
+      orgId: demoOrg.id, entityType: "TECHPACK", entityId: tp1.id, entityLabel: "AN-2601 Tech Pack v1", styleId: styles["AN-2601"].id,
       title: "Tech pack release for PP sample", steps: "Designer check → Merchandiser check",
       approverRole: "MERCHANDISER", status: "PENDING",
       requestedById: designer.id,
@@ -372,7 +393,7 @@ async function main() {
   });
   await prisma.approval.create({
     data: {
-      entityType: "COSTSCENARIO", entityId: 1, entityLabel: "AN-2602 Jakarta FOB scenario", styleId: styles["AN-2602"].id,
+      orgId: demoOrg.id, entityType: "COSTSCENARIO", entityId: 1, entityLabel: "AN-2602 Jakarta FOB scenario", styleId: styles["AN-2602"].id,
       title: "Costing approval — AN-2602 round 2", steps: "Costing review → Margin check → Final approval",
       approverRole: "ADMIN", status: "PENDING",
       requestedById: merch.id,
@@ -380,7 +401,7 @@ async function main() {
   });
   await prisma.approval.create({
     data: {
-      entityType: "STYLE", entityId: styles["NL-2605"].id, entityLabel: "NL-2605 Wide-Leg Stretch Jean", styleId: styles["NL-2605"].id,
+      orgId: demoOrg.id, entityType: "STYLE", entityId: styles["NL-2605"].id, entityLabel: "NL-2605 Wide-Leg Stretch Jean", styleId: styles["NL-2605"].id,
       title: "Fit revision approval — NL-2605", steps: "Pattern revision → Fit sample remake",
       approverRole: "DESIGNER", status: "REJECTED", comment: "Rise still 0.5cm high on paper pattern — correct before remake.",
       requestedById: merch.id, decidedById: designer.id, decidedAt: d(-5),
@@ -400,7 +421,7 @@ async function main() {
   ];
   for (const [type, title, styleNo, supplierId, status, result, dueOffset, comments] of qualityData) {
     await prisma.qualityItem.create({
-      data: { type, title, styleId: styles[styleNo].id, supplierId, status, result, dueDate: d(dueOffset), comments },
+      data: { orgId: demoOrg.id, type, title, styleId: styles[styleNo].id, supplierId, status, result, dueDate: d(dueOffset), comments },
     });
   }
 
@@ -419,7 +440,7 @@ async function main() {
     const qty = breakdown.split(",").reduce((s, p) => s + parseInt(p.split(":")[1] || "0", 10), 0);
     const po = await prisma.purchaseOrder.create({
       data: {
-        poNumber, styleId: styles[styleNo].id, supplierId, quantity: qty, sizeBreakdown: breakdown,
+        orgId: demoOrg.id, poNumber, styleId: styles[styleNo].id, supplierId, quantity: qty, sizeBreakdown: breakdown,
         unitPrice, status, exFactoryDate: d(exOffset), shipDate: d(shipOffset), notes,
       },
     });
@@ -429,12 +450,12 @@ async function main() {
   }
 
   // --- Line plans AW26 per brand (+ SS26 context) ---
-  await prisma.linePlan.create({ data: { season: "AW26", brand: "ATELIER NOIR", targetStyles: 4, targetUnits: 4000, budget: 220000, notes: "Tailoring-led season; blazer is the margin driver." } });
-  await prisma.linePlan.create({ data: { season: "AW26", brand: "STUDIO BASICS", targetStyles: 3, targetUnits: 6000, budget: 150000, notes: "Outerwear concept to be confirmed at range review." } });
-  await prisma.linePlan.create({ data: { season: "AW26", brand: "NORDLYS", targetStyles: 4, targetUnits: 5000, budget: 180000, notes: "Knitwear + outerwear; gilet costing round 2 critical." } });
-  await prisma.linePlan.create({ data: { season: "SS26", brand: "ATELIER NOIR", targetStyles: 5, targetUnits: 4500, budget: 200000, notes: "Silk dress is the hero piece for drop 1." } });
-  await prisma.linePlan.create({ data: { season: "SS26", brand: "STUDIO BASICS", targetStyles: 4, targetUnits: 9000, budget: 160000, notes: "Core replenishment focus." } });
-  await prisma.linePlan.create({ data: { season: "SS26", brand: "NORDLYS", targetStyles: 3, targetUnits: 3000, budget: 110000, notes: "Denim capsule." } });
+  await prisma.linePlan.create({ data: { orgId: demoOrg.id, season: "AW26", brand: "ATELIER NOIR", targetStyles: 4, targetUnits: 4000, budget: 220000, notes: "Tailoring-led season; blazer is the margin driver." } });
+  await prisma.linePlan.create({ data: { orgId: demoOrg.id, season: "AW26", brand: "STUDIO BASICS", targetStyles: 3, targetUnits: 6000, budget: 150000, notes: "Outerwear concept to be confirmed at range review." } });
+  await prisma.linePlan.create({ data: { orgId: demoOrg.id, season: "AW26", brand: "NORDLYS", targetStyles: 4, targetUnits: 5000, budget: 180000, notes: "Knitwear + outerwear; gilet costing round 2 critical." } });
+  await prisma.linePlan.create({ data: { orgId: demoOrg.id, season: "SS26", brand: "ATELIER NOIR", targetStyles: 5, targetUnits: 4500, budget: 200000, notes: "Silk dress is the hero piece for drop 1." } });
+  await prisma.linePlan.create({ data: { orgId: demoOrg.id, season: "SS26", brand: "STUDIO BASICS", targetStyles: 4, targetUnits: 9000, budget: 160000, notes: "Core replenishment focus." } });
+  await prisma.linePlan.create({ data: { orgId: demoOrg.id, season: "SS26", brand: "NORDLYS", targetStyles: 3, targetUnits: 3000, budget: 110000, notes: "Denim capsule." } });
 
   // --- Initial version-history snapshots ---
   await prisma.versionHistory.create({
@@ -463,7 +484,7 @@ async function main() {
     ["IDR", "Indonesian Rupiah", 16250],
   ];
   for (const [code, name, rate] of fxRates) {
-    await prisma.currencyRate.create({ data: { code, name, rate } });
+    await prisma.currencyRate.create({ data: { orgId: demoOrg.id, code, name, rate } });
   }
 
   // --- Workflow templates (one per approval entity type) ---
@@ -475,7 +496,7 @@ async function main() {
   };
   for (const [entityType, steps] of Object.entries(templates)) {
     await prisma.workflowTemplate.create({
-      data: { entityType, steps: JSON.stringify(steps.map(([name, approverRole]) => ({ name, approverRole }))) },
+      data: { orgId: demoOrg.id, entityType, steps: JSON.stringify(steps.map(([name, approverRole]) => ({ name, approverRole }))) },
     });
   }
 
@@ -523,7 +544,7 @@ async function main() {
     const mat = materials[code];
     await prisma.materialOrder.create({
       data: {
-        poNumber, materialId: mat.id, supplierId, quantity: qty, receivedQty: received,
+        orgId: demoOrg.id, poNumber, materialId: mat.id, supplierId, quantity: qty, receivedQty: received,
         unit: mat.unit, unitPrice: mat.unitPrice, orderDate: d(orderOff), expectedDate: d(expOff),
         status, notes,
       },
@@ -562,7 +583,7 @@ async function main() {
 
   // --- Visual board with every style placed ---
   const board = await prisma.board.create({
-    data: { name: "AW26 / SS26 Range Review", season: "", brand: "" },
+    data: { orgId: demoOrg.id, name: "AW26 / SS26 Range Review", season: "", brand: "" },
   });
   const byStatus = {};
   for (const s of Object.values(styles)) {
@@ -571,6 +592,39 @@ async function main() {
       data: { boardId: board.id, styleId: s.id, position: byStatus[s.status]++ },
     });
   }
+
+  // --- Second organization (multi-tenancy isolation proof) ---
+  const org2 = await prisma.organization.create({
+    data: { name: "Bali Apparel Studio", slug: "bali-apparel" },
+  });
+  await seedPermissions(org2.id);
+  await prisma.user.create({
+    data: { orgId: org2.id, name: "Sari Dewi", email: "admin@baliapparel.co", password: pw("BaliAdmin123"), role: "ADMIN" },
+  });
+  const org2Supplier = await prisma.supplier.create({
+    data: {
+      orgId: org2.id, name: "Bali Weave Collective", country: "Indonesia", contactName: "Made Wirawan",
+      contactEmail: "made@baliweave.id", phone: "+62 361 555 778", rating: 4.8,
+      notes: "Handloom partner for resort capsules.",
+    },
+  });
+  const org2Material = await prisma.material.create({
+    data: {
+      orgId: org2.id, code: "FAB-9001", name: "Handloom Cotton Ikat", type: "Fabric",
+      composition: "100% Cotton", color: "Terracotta", unit: "m", unitPrice: 9.4,
+      sustainabilityScore: 82, certifications: "GOTS", carbonFactor: 2.1, supplierId: org2Supplier.id,
+    },
+  });
+  const org2Style = await prisma.style.create({
+    data: {
+      orgId: org2.id, styleNumber: "BA-1001", name: "Ikat Wrap Dress", brand: "BALI APPAREL",
+      season: "SS26", category: "Dresses", status: "DEVELOPMENT",
+      description: "Resort capsule hero piece in handloom ikat.", targetPrice: 120, laborCost: 9, overheadCost: 4,
+    },
+  });
+  await prisma.bomLine.create({
+    data: { styleId: org2Style.id, materialId: org2Material.id, placement: "Shell", quantity: 2.4, unit: "m", unitPrice: org2Material.unitPrice, wastePct: 5 },
+  });
 
   console.log("Seed complete:");
   console.log(" users:", await prisma.user.count());

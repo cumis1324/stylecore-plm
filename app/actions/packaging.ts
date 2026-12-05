@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { assertPermission } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
 import { PROOF_STATUS_LABELS } from "@/lib/constants";
 
@@ -13,7 +14,10 @@ function logLine(userName: string, text: string): string {
 
 export async function createPackagingItemAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const styleId = Number(formData.get("styleId"));
+  const style = await prisma.style.findFirst({ where: { id: styleId, orgId: user.orgId } });
+  if (!style) throw new Error("Style not found");
   const item = await prisma.packagingItem.create({
     data: {
       styleId,
@@ -38,9 +42,10 @@ export async function createPackagingItemAction(formData: FormData) {
 
 export async function deletePackagingItemAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const id = Number(formData.get("id"));
-  const item = await prisma.packagingItem.findUnique({ where: { id } });
-  if (!item) return;
+  const item = await prisma.packagingItem.findUnique({ where: { id }, include: { style: true } });
+  if (!item || item.style.orgId !== user.orgId) return;
   await prisma.packagingItem.delete({ where: { id } });
   await logActivity(item.styleId, user.id, "PACKAGING_REMOVED", `${item.name} removed`);
   revalidatePath(`/styles/${item.styleId}`);
@@ -49,9 +54,10 @@ export async function deletePackagingItemAction(formData: FormData) {
 /** Add a new artwork proof version to a packaging item. */
 export async function addProofVersionAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const itemId = Number(formData.get("itemId"));
-  const item = await prisma.packagingItem.findUnique({ where: { id: itemId }, include: { proofs: true } });
-  if (!item) return;
+  const item = await prisma.packagingItem.findUnique({ where: { id: itemId }, include: { proofs: true, style: true } });
+  if (!item || item.style.orgId !== user.orgId) return;
   const version = item.proofs.length ? Math.max(...item.proofs.map((p) => p.version)) + 1 : 1;
   const status = String(formData.get("status") || "IN_PROOF");
   const comment = String(formData.get("comment") || "").trim();
@@ -71,9 +77,10 @@ export async function addProofVersionAction(formData: FormData) {
 /** Update a proof version's status and append a comment to its thread. */
 export async function updateProofAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const id = Number(formData.get("id"));
-  const proof = await prisma.packagingProof.findUnique({ where: { id }, include: { item: true } });
-  if (!proof) return;
+  const proof = await prisma.packagingProof.findUnique({ where: { id }, include: { item: { include: { style: true } } } });
+  if (!proof || proof.item.style.orgId !== user.orgId) return;
   const status = String(formData.get("status") || proof.status);
   const comment = String(formData.get("comment") || "").trim();
   const lines = [

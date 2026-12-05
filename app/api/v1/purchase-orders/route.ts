@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkApiKey, pagination, pageMeta } from "@/lib/api";
+import { getApiOrg } from "@/lib/apiv1";
 
 export const dynamic = "force-dynamic";
 
@@ -9,10 +10,13 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const { limit, offset } = pagination(url);
   const status = url.searchParams.get("status") || undefined;
+  const org = await getApiOrg();
+  if (!org) return NextResponse.json({ data: [], meta: pageMeta(0, limit, offset) });
+  const where = { orgId: org.id, ...(status ? { status } : {}) };
   const [total, pos] = await Promise.all([
-    prisma.purchaseOrder.count({ where: status ? { status } : {} }),
+    prisma.purchaseOrder.count({ where }),
     prisma.purchaseOrder.findMany({
-      where: status ? { status } : {},
+      where,
       include: { style: true, supplier: true },
       orderBy: { createdAt: "desc" },
       take: limit,

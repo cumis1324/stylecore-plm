@@ -6,11 +6,11 @@ export const CURRENCY_COOKIE = "sc_currency";
 
 export type Rates = Record<string, number>;
 
-/** Exchange rates: units of currency per 1 USD. USD is always 1. */
-export async function getRates(): Promise<Rates> {
+/** Exchange rates for one organization: units of currency per 1 USD. USD is always 1. */
+export async function getRates(orgId?: number): Promise<Rates> {
   const rates: Rates = { USD: 1 };
   try {
-    const rows = await prisma.currencyRate.findMany();
+    const rows = await prisma.currencyRate.findMany({ where: orgId ? { orgId } : undefined });
     for (const r of rows) rates[r.code] = r.rate;
   } catch {
     // table may not exist yet during first build

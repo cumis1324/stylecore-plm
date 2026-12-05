@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { createMilestoneAction, updateMilestoneStatusAction, deleteMilestoneAction } from "@/app/actions/milestones";
 import { fmtDate, isOverdue, MILESTONE_STATUSES, MILESTONE_STATUS_LABELS } from "@/lib/constants";
 import { Card, Field, PageHeader, StatusBadge, inputCls } from "@/components/ui";
+import { requirePermission } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Critical Path" };
 export const dynamic = "force-dynamic";
@@ -60,9 +61,10 @@ function MilestoneSection({ title, items, empty }: { title: string; items: Miles
 }
 
 export default async function CalendarPage() {
+  const user = await requirePermission("STYLES", "VIEW");
   const [milestones, styles] = await Promise.all([
-    prisma.milestone.findMany({ include: { style: true }, orderBy: { dueDate: "asc" } }),
-    prisma.style.findMany({ orderBy: { styleNumber: "asc" } }),
+    prisma.milestone.findMany({ where: { style: { orgId: user.orgId } }, include: { style: true }, orderBy: { dueDate: "asc" } }),
+    prisma.style.findMany({ where: { orgId: user.orgId }, orderBy: { styleNumber: "asc" } }),
   ]);
   const overdue = milestones.filter((m) => isOverdue(m.dueDate, m.status));
   const upcoming = milestones.filter((m) => m.status !== "DONE" && !isOverdue(m.dueDate, m.status));

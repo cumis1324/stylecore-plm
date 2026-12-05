@@ -29,25 +29,42 @@ const WIDGET_OPTIONS = [
   { key: "activity", label: "Latest activity" },
 ] as const;
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ forbidden?: string }>;
+}) {
+  const { forbidden } = await searchParams;
   const user = await getCurrentUser();
+  const orgId = user?.orgId;
   const now = new Date();
   const prefRecord = user ? await prisma.userPreference.findUnique({ where: { userId: user.id } }) : null;
   const prefs = parsePrefs(prefRecord?.data);
 
-  const [styles, samplesPending, milestones, recentStyles, recentActivity, overdueList] = await Promise.all([
-    prisma.style.findMany({ include: { bomLines: true } }),
-    prisma.sample.count({ where: { status: { in: ["REQUESTED", "IN_PRODUCTION", "SHIPPED", "RECEIVED"] } } }),
-    prisma.milestone.findMany({ include: { style: true }, orderBy: { dueDate: "asc" } }),
-    prisma.style.findMany({ orderBy: { updatedAt: "desc" }, take: 6, include: { bomLines: true } }),
-    prisma.activity.findMany({ orderBy: { createdAt: "desc" }, take: 8, include: { user: true, style: true } }),
+  const [styles, samplesPending, milestones, recentStyles, recentActivity, overdueList, materialCount, teamCount, templateCount] = await Promise.all([
+    prisma.style.findMany({ where: { orgId }, include: { bomLines: true } }),
+    prisma.sample.count({ where: { status: { in: ["REQUESTED", "IN_PRODUCTION", "SHIPPED", "RECEIVED"] }, style: { orgId } } }),
+    prisma.milestone.findMany({ where: { style: { orgId } }, include: { style: true }, orderBy: { dueDate: "asc" } }),
+    prisma.style.findMany({ where: { orgId }, orderBy: { updatedAt: "desc" }, take: 6, include: { bomLines: true } }),
+    prisma.activity.findMany({ where: { orgId }, orderBy: { createdAt: "desc" }, take: 8, include: { user: true, style: true } }),
     prisma.milestone.findMany({
-      where: { status: { not: "DONE" }, dueDate: { lt: now } },
+      where: { status: { not: "DONE" }, dueDate: { lt: now }, style: { orgId } },
       include: { style: true },
       orderBy: { dueDate: "asc" },
       take: 6,
     }),
+    prisma.material.count({ where: { orgId } }),
+    prisma.user.count({ where: { orgId, active: true } }),
+    prisma.workflowTemplate.count({ where: { orgId } }),
   ]);
+
+  const showOnboarding = styles.length === 0 && user?.role === "ADMIN";
+  const onboardingSteps = [
+    { label: "Create your first style", href: "/styles/new", done: styles.length > 0 },
+    { label: "Add materials", href: "/materials", done: materialCount > 0 },
+    { label: "Invite your team", href: "/settings/users", done: teamCount > 1 },
+    { label: "Set FX rates & workflow templates", href: "/settings", done: templateCount > 0 },
+  ];
 
   const activeStyles = styles.filter((s) => s.status !== "COMPLETED").length;
   const overdueCount = milestones.filter((m) => isOverdue(m.dueDate, m.status)).length;
@@ -67,6 +84,29 @@ export default async function DashboardPage() {
         title={`Welcome back, ${user?.name.split(" ")[0] ?? "there"}`}
         subtitle="Season overview across all brands — live from the StyleCore PLM database."
       />
+
+      {forbidden && (
+        <div className="mb-5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-inset ring-amber-200">
+          You don&apos;t have access to that module — ask an admin to adjust permissions.
+        </div>
+      )}
+
+      {showOnboarding && (
+        <Card className="mb-5 p-5">
+          <h2 className="mb-1 text-sm font-semibold text-slate-900">Getting started</h2>
+          <p className="mb-4 text-xs text-slate-500">Your organization is new — work through these steps to set up StyleCore for your team.</p>
+          <ul className="space-y-2.5">
+            {onboardingSteps.map((s) => (
+              <li key={s.href} className="flex items-center gap-3 text-sm">
+                <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${s.done ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-400"}`}>
+                  {s.done ? "✓" : "○"}
+                </span>
+                <Link href={s.href} className={`font-medium hover:underline ${s.done ? "text-slate-400 line-through" : "text-indigo-600"}`}>{s.label}</Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <details className="mb-5 rounded-xl border border-slate-200 bg-white shadow-sm">
         <summary className="cursor-pointer px-5 py-3 text-sm font-medium text-slate-700">Customize dashboard widgets</summary>

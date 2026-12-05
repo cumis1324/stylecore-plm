@@ -9,7 +9,7 @@ import type { NextRequest } from "next/server";
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (pathname.startsWith("/login") || pathname.startsWith("/portal") || pathname.startsWith("/api/")) {
+  if (pathname.startsWith("/login") || pathname.startsWith("/register") || pathname.startsWith("/portal") || pathname.startsWith("/api/")) {
     return NextResponse.next();
   }
   const token = request.cookies.get("stylecore_session")?.value;

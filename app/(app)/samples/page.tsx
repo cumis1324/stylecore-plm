@@ -6,6 +6,7 @@ import {
   fmtDate, isOverdue, toISODate, SAMPLE_STATUSES, SAMPLE_STATUS_LABELS, SAMPLE_TYPES, SAMPLE_TYPE_LABELS,
 } from "@/lib/constants";
 import { Card, Field, PageHeader, StatusBadge, inputCls } from "@/components/ui";
+import { requirePermission } from "@/lib/permissions";
 import Attachments from "@/components/Attachments";
 
 export const metadata: Metadata = { title: "Samples" };
@@ -18,15 +19,16 @@ export default async function SamplesPage({
 }: {
   searchParams: Promise<{ status?: string }>;
 }) {
+  const user = await requirePermission("SAMPLES", "VIEW");
   const { status = "" } = await searchParams;
   const [samples, styles, suppliers] = await Promise.all([
     prisma.sample.findMany({
-      where: status ? { status } : {},
+      where: { ...(status ? { status } : {}), style: { orgId: user.orgId } },
       include: { style: true, supplier: true },
       orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],
     }),
-    prisma.style.findMany({ orderBy: { styleNumber: "asc" } }),
-    prisma.supplier.findMany({ orderBy: { name: "asc" } }),
+    prisma.style.findMany({ where: { orgId: user.orgId }, orderBy: { styleNumber: "asc" } }),
+    prisma.supplier.findMany({ where: { orgId: user.orgId }, orderBy: { name: "asc" } }),
   ]);
   const sampleAttachments = await prisma.attachment.findMany({
     where: { entityType: "SAMPLE", entityId: { in: samples.map((s) => s.id) } },

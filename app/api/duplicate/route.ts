@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   if (!user) return NextResponse.redirect(new URL("/login", request.url));
   if (user.role === "SUPPLIER") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const id = Number(new URL(request.url).searchParams.get("id"));
-  const copy = await duplicateStyle(id, user.id);
+  const copy = await duplicateStyle(id, user.id, user.orgId);
   if (!copy) return NextResponse.redirect(new URL("/styles", request.url));
   revalidatePath("/styles");
   return NextResponse.redirect(new URL(`/styles/${copy.id}`, request.url));

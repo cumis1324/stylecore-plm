@@ -3,12 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { assertPermission } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
 import { notifyRoles } from "@/lib/notify";
 import { parseStepsJson, type ApprovalStep } from "@/lib/approvals";
 
-async function templateSteps(entityType: string): Promise<ApprovalStep[]> {
-  const tpl = await prisma.workflowTemplate.findUnique({ where: { entityType } });
+async function templateSteps(entityType: string, orgId: number): Promise<ApprovalStep[]> {
+  const tpl = await prisma.workflowTemplate.findFirst({ where: { orgId, entityType } });
   if (!tpl) return [];
   try {
     const steps = JSON.parse(tpl.steps) as { name: string; approverRole: string }[];
@@ -21,11 +22,12 @@ async function templateSteps(entityType: string): Promise<ApprovalStep[]> {
 
 export async function createApprovalAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const styleId = Number(formData.get("styleId")) || null;
   const entityType = String(formData.get("entityType") || "STYLE");
 
   // Workflow templates drive the ordered approval steps when one exists.
-  const steps = await templateSteps(entityType);
+  const steps = await templateSteps(entityType, user.orgId);
   const approverRole = steps.length
     ? steps[0].approverRole
     : String(formData.get("approverRole") || "ADMIN");
@@ -35,6 +37,7 @@ export async function createApprovalAction(formData: FormData) {
 
   const approval = await prisma.approval.create({
     data: {
+      orgId: user.orgId,
       entityType,
       entityId: Number(formData.get("entityId") || styleId || 0),
       entityLabel: String(formData.get("entityLabel") || "").trim(),
@@ -57,7 +60,8 @@ export async function createApprovalAction(formData: FormData) {
       body: `${approval.entityType}${approval.entityLabel ? ` — ${approval.entityLabel}` : ""}${steps.length ? ` · step 1 of ${steps.length}: ${steps[0].name}` : ""}`,
       link: styleId ? `/styles/${styleId}` : "/inbox",
     },
-    user.id
+    user.id,
+    user.orgId
   );
 
   if (styleId) {
@@ -69,10 +73,11 @@ export async function createApprovalAction(formData: FormData) {
 
 export async function decideApprovalAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const id = Number(formData.get("id"));
   const decision = String(formData.get("decision")); // APPROVED | REJECTED
   const comment = String(formData.get("comment") || "").trim();
-  const existing = await prisma.approval.findUnique({ where: { id } });
+  const existing = await prisma.approval.findFirst({ where: { id, orgId: user.orgId } });
   if (!existing || existing.status !== "PENDING") return;
 
   const steps = parseStepsJson(existing.stepsJson);
@@ -123,7 +128,8 @@ export async function decideApprovalAction(formData: FormData) {
           body: `Step ${existing.currentStep + 2} of ${steps.length}: ${next.name}`,
           link: approval.styleId ? `/styles/${approval.styleId}` : "/inbox",
         },
-        user.id
+        user.id,
+        user.orgId
       );
     }
     if (approval.styleId) {

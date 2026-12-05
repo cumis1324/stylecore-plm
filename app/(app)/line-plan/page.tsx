@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { upsertLinePlanAction, deleteLinePlanAction } from "@/app/actions/lineplan";
 import { money, BRANDS, SEASONS } from "@/lib/constants";
 import { Badge, Card, Field, PageHeader, inputCls } from "@/components/ui";
+import { requirePermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Line Plan" };
@@ -17,11 +18,12 @@ function Bar({ pct, tone }: { pct: number; tone: string }) {
 }
 
 export default async function LinePlanPage() {
+  const user = await requirePermission("STYLES", "VIEW");
   const [plans, styles, pos] = await Promise.all([
-    prisma.linePlan.findMany({ orderBy: [{ season: "asc" }, { brand: "asc" }] }),
-    prisma.style.findMany({ select: { id: true, season: true, brand: true } }),
+    prisma.linePlan.findMany({ where: { orgId: user.orgId }, orderBy: [{ season: "asc" }, { brand: "asc" }] }),
+    prisma.style.findMany({ where: { orgId: user.orgId }, select: { id: true, season: true, brand: true } }),
     prisma.purchaseOrder.findMany({
-      where: { status: { not: "CANCELLED" } },
+      where: { status: { not: "CANCELLED" }, orgId: user.orgId },
       include: { style: { select: { season: true, brand: true } } },
     }),
   ]);

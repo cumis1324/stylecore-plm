@@ -22,6 +22,8 @@ import {
 import { bomTotal, bomLineCost, scenarioLanded, scenarioRetail } from "@/lib/activity";
 import { parseStepsJson } from "@/lib/approvals";
 import { getDisplayCurrency, getRates, fmtMoney } from "@/lib/currency";
+import { getCurrentUser } from "@/lib/auth";
+import { requirePermission } from "@/lib/permissions";
 import { styleSustainability, compositionBreakdown } from "@/lib/sustainability";
 import Attachments from "@/components/Attachments";
 import { Badge, Card, Field, PageHeader, PrimaryLink, StatusBadge, inputCls } from "@/components/ui";
@@ -30,7 +32,9 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  const style = await prisma.style.findUnique({ where: { id: Number(id) } });
+  const user = await getCurrentUser();
+  if (!user) return { title: "Style" };
+  const style = await prisma.style.findFirst({ where: { id: Number(id), orgId: user.orgId } });
   return { title: style ? `${style.styleNumber} — ${style.name}` : "Style" };
 }
 
@@ -42,12 +46,13 @@ export default async function StyleDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ bomColor?: string; uploadError?: string; uploaded?: string }>;
 }) {
+  const user = await requirePermission("STYLES", "VIEW");
   const { id } = await params;
   const { bomColor, uploadError, uploaded } = await searchParams;
   const styleId = Number(id);
   const [style, materials, suppliers, approvals, versions, attachments, packaging, displayCurrency, rates] = await Promise.all([
-    prisma.style.findUnique({
-      where: { id: styleId },
+    prisma.style.findFirst({
+      where: { id: styleId, orgId: user.orgId },
       include: {
         bomLines: { include: { material: true }, orderBy: { createdAt: "asc" } },
         samples: { include: { supplier: true }, orderBy: { createdAt: "desc" } },
@@ -62,18 +67,18 @@ export default async function StyleDetailPage({
         rfqs: { include: { quotes: { include: { supplier: true } } }, orderBy: { createdAt: "desc" } },
       },
     }),
-    prisma.material.findMany({ orderBy: { code: "asc" } }),
-    prisma.supplier.findMany({ orderBy: { name: "asc" } }),
-    prisma.approval.findMany({ where: { styleId }, orderBy: { createdAt: "desc" } }),
+    prisma.material.findMany({ where: { orgId: user.orgId }, orderBy: { code: "asc" } }),
+    prisma.supplier.findMany({ where: { orgId: user.orgId }, orderBy: { name: "asc" } }),
+    prisma.approval.findMany({ where: { styleId, orgId: user.orgId }, orderBy: { createdAt: "desc" } }),
     prisma.versionHistory.findMany({ where: { styleId }, orderBy: { createdAt: "desc" }, take: 20 }),
-    prisma.attachment.findMany({ where: { entityType: "STYLE", entityId: styleId }, orderBy: { createdAt: "asc" } }),
+    prisma.attachment.findMany({ where: { entityType: "STYLE", entityId: styleId, orgId: user.orgId }, orderBy: { createdAt: "asc" } }),
     prisma.packagingItem.findMany({
       where: { styleId },
       include: { proofs: { orderBy: { version: "asc" } } },
       orderBy: { createdAt: "asc" },
     }),
     getDisplayCurrency(),
-    getRates(),
+    getRates(user.orgId),
   ]);
   if (!style) notFound();
   const sustainability = styleSustainability(style.bomLines);

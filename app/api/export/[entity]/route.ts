@@ -23,7 +23,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ enti
   const url = new URL(request.url);
 
   if (entity === "styles") {
-    const styles = await prisma.style.findMany({ orderBy: { styleNumber: "asc" } });
+    const styles = await prisma.style.findMany({ where: { orgId: user.orgId }, orderBy: { styleNumber: "asc" } });
     return download(
       toCsv(
         ["styleNumber", "name", "brand", "season", "category", "status", "targetPrice", "laborCost", "overheadCost", "targetDate"],
@@ -34,7 +34,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ enti
   }
 
   if (entity === "materials") {
-    const materials = await prisma.material.findMany({ include: { supplier: true }, orderBy: { code: "asc" } });
+    const materials = await prisma.material.findMany({ where: { orgId: user.orgId }, include: { supplier: true }, orderBy: { code: "asc" } });
     return download(
       toCsv(
         ["code", "name", "type", "composition", "color", "unit", "unitPrice", "supplier", "supplierId", "sustainabilityScore", "certifications", "carbonFactor"],
@@ -47,8 +47,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ enti
   if (entity === "bom") {
     const styleId = Number(url.searchParams.get("styleId"));
     if (!styleId) return NextResponse.json({ error: "styleId query parameter required" }, { status: 400 });
-    const style = await prisma.style.findUnique({
-      where: { id: styleId },
+    const style = await prisma.style.findFirst({
+      where: { id: styleId, orgId: user.orgId },
       include: { bomLines: { include: { material: true }, orderBy: { createdAt: "asc" } } },
     });
     if (!style) return NextResponse.json({ error: "Style not found" }, { status: 404 });
@@ -66,6 +66,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ enti
 
   if (entity === "purchase-orders") {
     const pos = await prisma.purchaseOrder.findMany({
+      where: { orgId: user.orgId },
       include: { style: true, supplier: true },
       orderBy: { createdAt: "desc" },
     });

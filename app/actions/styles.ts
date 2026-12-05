@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { assertPermission } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
 import { duplicateStyle } from "@/lib/duplicate";
 
@@ -14,8 +15,10 @@ function parseDate(v: FormDataEntryValue | null): Date | null {
 
 export async function createStyleAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const style = await prisma.style.create({
     data: {
+      orgId: user.orgId,
       styleNumber: String(formData.get("styleNumber")).trim(),
       name: String(formData.get("name")).trim(),
       brand: String(formData.get("brand")),
@@ -37,8 +40,9 @@ export async function createStyleAction(formData: FormData) {
 
 export async function updateStyleAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const id = Number(formData.get("id"));
-  const existing = await prisma.style.findUnique({ where: { id } });
+  const existing = await prisma.style.findFirst({ where: { id, orgId: user.orgId } });
   if (!existing) throw new Error("Style not found");
   const newStatus = String(formData.get("status"));
   const style = await prisma.style.update({
@@ -68,8 +72,11 @@ export async function updateStyleAction(formData: FormData) {
 }
 
 export async function deleteStyleAction(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const id = Number(formData.get("id"));
+  const existing = await prisma.style.findFirst({ where: { id, orgId: user.orgId } });
+  if (!existing) throw new Error("Style not found");
   await prisma.style.delete({ where: { id } });
   revalidatePath("/styles");
   redirect("/styles");
@@ -78,21 +85,22 @@ export async function deleteStyleAction(formData: FormData) {
 /** Bulk operations from the styles list: status change, archive, unarchive, delete. */
 export async function bulkStylesAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const ids = formData.getAll("ids").map((v) => Number(v)).filter((n) => Number.isFinite(n) && n > 0);
   const op = String(formData.get("bulkOp") || "");
   if (ids.length === 0 || !op) redirect("/styles");
   if (op.startsWith("STATUS:")) {
     const status = op.slice("STATUS:".length);
-    await prisma.style.updateMany({ where: { id: { in: ids } }, data: { status } });
+    await prisma.style.updateMany({ where: { id: { in: ids }, orgId: user.orgId }, data: { status } });
     for (const id of ids) {
       await logActivity(id, user.id, "STATUS_CHANGED", `Bulk status change → ${status}`);
     }
   } else if (op === "ARCHIVE") {
-    await prisma.style.updateMany({ where: { id: { in: ids } }, data: { archived: true } });
+    await prisma.style.updateMany({ where: { id: { in: ids }, orgId: user.orgId }, data: { archived: true } });
   } else if (op === "UNARCHIVE") {
-    await prisma.style.updateMany({ where: { id: { in: ids } }, data: { archived: false } });
+    await prisma.style.updateMany({ where: { id: { in: ids }, orgId: user.orgId }, data: { archived: false } });
   } else if (op === "DELETE") {
-    await prisma.style.deleteMany({ where: { id: { in: ids } } });
+    await prisma.style.deleteMany({ where: { id: { in: ids }, orgId: user.orgId } });
   }
   revalidatePath("/styles");
   revalidatePath("/");
@@ -102,8 +110,11 @@ export async function bulkStylesAction(formData: FormData) {
 /** Deep-copy a style ("duplicate" / create-from-template). See lib/duplicate.ts. */
 export async function duplicateStyleAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const id = Number(formData.get("id"));
-  const copy = await duplicateStyle(id, user.id);
+  const source = await prisma.style.findFirst({ where: { id, orgId: user.orgId } });
+  if (!source) throw new Error("Style not found");
+  const copy = await duplicateStyle(id, user.id, user.orgId);
   if (!copy) throw new Error("Style not found");
   revalidatePath("/styles");
   redirect(`/styles/${copy.id}`);
@@ -138,9 +149,12 @@ async function snapshotBom(styleId: number, userId: number, note: string) {
 
 export async function addBomLineAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const styleId = Number(formData.get("styleId"));
   const materialId = Number(formData.get("materialId"));
-  const material = await prisma.material.findUnique({ where: { id: materialId } });
+  const style = await prisma.style.findFirst({ where: { id: styleId, orgId: user.orgId } });
+  if (!style) throw new Error("Style not found");
+  const material = await prisma.material.findFirst({ where: { id: materialId, orgId: user.orgId } });
   if (!material) throw new Error("Material not found");
   const priceOverride = String(formData.get("unitPrice") || "").trim();
   await prisma.bomLine.create({
@@ -165,9 +179,10 @@ export async function addBomLineAction(formData: FormData) {
 
 export async function deleteBomLineAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const id = Number(formData.get("id"));
-  const line = await prisma.bomLine.findUnique({ where: { id }, include: { material: true } });
-  if (!line) return;
+  const line = await prisma.bomLine.findUnique({ where: { id }, include: { material: true, style: true } });
+  if (!line || line.style.orgId !== user.orgId) return;
   await prisma.bomLine.delete({ where: { id } });
   const v = await snapshotBom(line.styleId, user.id, `BOM line removed: ${line.material.name}`);
   await logActivity(line.styleId, user.id, "BOM_UPDATED", `BOM line removed: ${line.material.name} (BOM v${v})`);
@@ -177,7 +192,10 @@ export async function deleteBomLineAction(formData: FormData) {
 
 export async function addCommentAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const styleId = Number(formData.get("styleId"));
+  const style = await prisma.style.findFirst({ where: { id: styleId, orgId: user.orgId } });
+  if (!style) throw new Error("Style not found");
   const body = String(formData.get("body") || "").trim();
   if (!body) return;
   await prisma.comment.create({ data: { styleId, userId: user.id, body } });
@@ -187,7 +205,10 @@ export async function addCommentAction(formData: FormData) {
 
 export async function updateTechPackAction(formData: FormData) {
   const user = await requireUser();
+  await assertPermission(user, "STYLES", "EDIT");
   const styleId = Number(formData.get("styleId"));
+  const style = await prisma.style.findFirst({ where: { id: styleId, orgId: user.orgId } });
+  if (!style) throw new Error("Style not found");
   const construction = String(formData.get("construction") || "").trim();
   const careInstructions = String(formData.get("careInstructions") || "").trim();
   const existingTp = await prisma.techPack.findUnique({ where: { styleId } });

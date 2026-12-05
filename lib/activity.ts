@@ -1,14 +1,44 @@
 import { prisma } from "./prisma";
 
-/** Write an entry to the style activity / revision log. Never throws. */
+export interface ActivityOpts {
+  orgId?: number;
+  entityType?: string;
+  entityId?: number;
+}
+
+/**
+ * Write an entry to the audit / activity log. Never throws.
+ * orgId is resolved from the style when not passed explicitly, so the
+ * admin audit viewer can scope entries per organization.
+ */
 export async function logActivity(
   styleId: number | null,
   userId: number | null,
   action: string,
-  detail = ""
+  detail = "",
+  opts: ActivityOpts = {}
 ): Promise<void> {
   try {
-    await prisma.activity.create({ data: { styleId, userId, action, detail } });
+    let orgId = opts.orgId ?? null;
+    if (orgId === null && styleId !== null) {
+      const style = await prisma.style.findUnique({ where: { id: styleId }, select: { orgId: true } });
+      orgId = style?.orgId ?? null;
+    }
+    if (orgId === null && userId !== null) {
+      const user = await prisma.user.findUnique({ where: { id: userId }, select: { orgId: true } });
+      orgId = user?.orgId ?? null;
+    }
+    await prisma.activity.create({
+      data: {
+        styleId,
+        userId,
+        action,
+        detail,
+        orgId,
+        entityType: opts.entityType ?? (styleId !== null ? "STYLE" : ""),
+        entityId: opts.entityId ?? styleId ?? null,
+      },
+    });
   } catch {
     // activity logging must never break the main flow
   }

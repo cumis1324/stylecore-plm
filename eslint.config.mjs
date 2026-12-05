@@ -6,6 +6,12 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   {
+    // Intentionally-omitted fields in backup/restore use the _ prefix.
+    rules: {
+      "@typescript-eslint/no-unused-vars": ["warn", { varsIgnorePattern: "^_", argsIgnorePattern: "^_" }],
+    },
+  },
+  {
     // prisma/seed.js is a plain Node.js CommonJS script run by the Prisma CLI
     files: ["prisma/seed.js"],
     rules: { "@typescript-eslint/no-require-imports": "off" },

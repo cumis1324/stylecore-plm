@@ -65,7 +65,13 @@ export default async function LoginPage({
             </div>
           </div>
         </div>
-        <p className="mt-4 text-center text-xs text-slate-500">
+        <p className="mt-4 text-center text-sm text-slate-400">
+          New to StyleCore?{" "}
+          <a href="/register" className="font-medium text-indigo-300 hover:text-indigo-200">
+            Create your organization workspace
+          </a>
+        </p>
+        <p className="mt-2 text-center text-xs text-slate-500">
           StyleCore PLM — Product Lifecycle Management for fashion and garment product development teams.
         </p>
       </div>

@@ -8,7 +8,10 @@ export interface ReportDef {
   statuses?: string[];
   statusField?: string;
   columns: { key: string; label: string }[];
-  fetchRows: (status?: string) => Promise<ReportRow[]>;
+  // orgId is an optional trailing param: when provided, rows are scoped to
+  // that organization (multi-tenancy isolation). Callers that omit it (e.g.
+  // app/(app)/reports/page.tsx) still compile but should pass it.
+  fetchRows: (status?: string, orgId?: number) => Promise<ReportRow[]>;
 }
 
 const dstr = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : "");
@@ -30,9 +33,9 @@ export const REPORT_DEFS: Record<string, ReportDef> = {
       { key: "overheadCost", label: "Overhead Cost" },
       { key: "targetDate", label: "Target Date" },
     ],
-    fetchRows: async (status) => {
+    fetchRows: async (status, orgId) => {
       const styles = await prisma.style.findMany({
-        where: status ? { status } : {},
+        where: { ...(status ? { status } : {}), ...(orgId ? { orgId } : {}) },
         include: { bomLines: true },
         orderBy: { styleNumber: "asc" },
       });
@@ -66,8 +69,8 @@ export const REPORT_DEFS: Record<string, ReportDef> = {
       { key: "certifications", label: "Certifications" },
       { key: "carbonFactor", label: "kg CO2e / unit" },
     ],
-    fetchRows: async () => {
-      const materials = await prisma.material.findMany({ include: { supplier: true }, orderBy: { code: "asc" } });
+    fetchRows: async (_status, orgId) => {
+      const materials = await prisma.material.findMany({ where: orgId ? { orgId } : {}, include: { supplier: true }, orderBy: { code: "asc" } });
       return materials.map((m) => ({
         code: m.code,
         name: m.name,
@@ -95,9 +98,10 @@ export const REPORT_DEFS: Record<string, ReportDef> = {
       { key: "quantity", label: "Qty" },
       { key: "dueDate", label: "Due Date" },
     ],
-    fetchRows: async (status) => {
+    fetchRows: async (status, orgId) => {
       const samples = await prisma.sample.findMany({
-        where: status ? { status } : {},
+        // Sample has no orgId of its own; scope through its parent style.
+        where: { ...(status ? { status } : {}), ...(orgId ? { style: { orgId } } : {}) },
         include: { style: true, supplier: true },
         orderBy: { createdAt: "desc" },
       });
@@ -125,9 +129,9 @@ export const REPORT_DEFS: Record<string, ReportDef> = {
       { key: "status", label: "Status" },
       { key: "exFactoryDate", label: "Ex-Factory" },
     ],
-    fetchRows: async (status) => {
+    fetchRows: async (status, orgId) => {
       const pos = await prisma.purchaseOrder.findMany({
-        where: status ? { status } : {},
+        where: { ...(status ? { status } : {}), ...(orgId ? { orgId } : {}) },
         include: { style: true, supplier: true },
         orderBy: { createdAt: "desc" },
       });
@@ -155,9 +159,9 @@ export const REPORT_DEFS: Record<string, ReportDef> = {
       { key: "result", label: "Result" },
       { key: "dueDate", label: "Due Date" },
     ],
-    fetchRows: async (status) => {
+    fetchRows: async (status, orgId) => {
       const items = await prisma.qualityItem.findMany({
-        where: status ? { status } : {},
+        where: { ...(status ? { status } : {}), ...(orgId ? { orgId } : {}) },
         include: { style: true, supplier: true },
         orderBy: { createdAt: "desc" },
       });

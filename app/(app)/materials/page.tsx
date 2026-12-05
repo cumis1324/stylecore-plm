@@ -5,6 +5,7 @@ import { createMaterialAction, updateMaterialAction, deleteMaterialAction } from
 import { importMaterialsAction } from "@/app/actions/imports";
 import { MATERIAL_TYPES, money } from "@/lib/constants";
 import { Badge, Card, Field, PageHeader, inputCls } from "@/components/ui";
+import { requirePermission } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Material Library" };
 export const dynamic = "force-dynamic";
@@ -74,11 +75,13 @@ export default async function MaterialsPage({
 }: {
   searchParams: Promise<{ q?: string; type?: string; edit?: string; error?: string; importReport?: string; importError?: string }>;
 }) {
+  const user = await requirePermission("MATERIALS", "VIEW");
   const { q = "", type = "", edit = "", error = "", importReport = "", importError = "" } = await searchParams;
   const [materials, suppliers] = await Promise.all([
     prisma.material.findMany({
       where: {
         AND: [
+          { orgId: user.orgId },
           q ? { OR: [{ name: { contains: q } }, { code: { contains: q } }, { composition: { contains: q } }, { color: { contains: q } }] } : {},
           type ? { type } : {},
         ],
@@ -86,7 +89,7 @@ export default async function MaterialsPage({
       include: { supplier: true, _count: { select: { bomLines: true } } },
       orderBy: { code: "asc" },
     }),
-    prisma.supplier.findMany({ orderBy: { name: "asc" } }),
+    prisma.supplier.findMany({ where: { orgId: user.orgId }, orderBy: { name: "asc" } }),
   ]);
   const editing = edit ? materials.find((m) => m.id === Number(edit)) : undefined;
 

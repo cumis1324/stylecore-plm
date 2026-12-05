@@ -6,6 +6,7 @@ import {
   fmtDate, isOverdue, QUALITY_TYPES, QUALITY_TYPE_LABELS, QUALITY_STATUSES, QUALITY_RESULTS, toISODate,
 } from "@/lib/constants";
 import { Badge, Card, Field, PageHeader, StatusBadge, inputCls } from "@/components/ui";
+import { requirePermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Quality & Compliance" };
@@ -13,13 +14,15 @@ export const metadata: Metadata = { title: "Quality & Compliance" };
 const selectSm = "rounded-md border border-slate-300 px-2 py-1 text-xs";
 
 export default async function QualityPage() {
+  const user = await requirePermission("QUALITY", "VIEW");
   const [items, styles, suppliers] = await Promise.all([
     prisma.qualityItem.findMany({
+      where: { orgId: user.orgId },
       include: { style: true, supplier: true },
       orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],
     }),
-    prisma.style.findMany({ orderBy: { styleNumber: "asc" } }),
-    prisma.supplier.findMany({ orderBy: { name: "asc" } }),
+    prisma.style.findMany({ where: { orgId: user.orgId }, orderBy: { styleNumber: "asc" } }),
+    prisma.supplier.findMany({ where: { orgId: user.orgId }, orderBy: { name: "asc" } }),
   ]);
   const open = items.filter((i) => !["APPROVED", "CLOSED"].includes(i.status));
   const overdueCount = items.filter((i) => isOverdue(i.dueDate, i.status)).length;

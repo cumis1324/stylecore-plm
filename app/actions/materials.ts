@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
+import { assertPermission } from "@/lib/permissions";
 
 function data(formData: FormData) {
   const supplierId = String(formData.get("supplierId") || "");
@@ -23,23 +24,30 @@ function data(formData: FormData) {
 }
 
 export async function createMaterialAction(formData: FormData) {
-  await requireUser();
-  await prisma.material.create({ data: data(formData) });
+  const user = await requireUser();
+  await assertPermission(user, "MATERIALS", "EDIT");
+  await prisma.material.create({ data: { ...data(formData), orgId: user.orgId } });
   revalidatePath("/materials");
   redirect("/materials");
 }
 
 export async function updateMaterialAction(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await assertPermission(user, "MATERIALS", "EDIT");
   const id = Number(formData.get("id"));
+  const existing = await prisma.material.findFirst({ where: { id, orgId: user.orgId } });
+  if (!existing) throw new Error("Material not found");
   await prisma.material.update({ where: { id }, data: data(formData) });
   revalidatePath("/materials");
   redirect("/materials");
 }
 
 export async function deleteMaterialAction(formData: FormData) {
-  await requireUser();
+  const user = await requireUser();
+  await assertPermission(user, "MATERIALS", "EDIT");
   const id = Number(formData.get("id"));
+  const existing = await prisma.material.findFirst({ where: { id, orgId: user.orgId } });
+  if (!existing) throw new Error("Material not found");
   const used = await prisma.bomLine.count({ where: { materialId: id } });
   if (used > 0) {
     redirect(`/materials?error=Material+is+used+in+${used}+BOM+line(s)+and+cannot+be+deleted`);

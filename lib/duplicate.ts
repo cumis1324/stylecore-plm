@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { buildSku } from "./sku";
 import { logActivity } from "./activity";
 
 /**
@@ -7,9 +8,9 @@ import { logActivity } from "./activity";
  * (with measurements). Samples, POs and history are not copied.
  * Returns the new style, or null when the source does not exist.
  */
-export async function duplicateStyle(srcId: number, userId: number) {
-  const src = await prisma.style.findUnique({
-    where: { id: srcId },
+export async function duplicateStyle(srcId: number, userId: number, orgId?: number) {
+  const src = await prisma.style.findFirst({
+    where: { id: srcId, ...(orgId ? { orgId } : {}) },
     include: {
       bomLines: true,
       colors: true,
@@ -21,13 +22,14 @@ export async function duplicateStyle(srcId: number, userId: number) {
 
   let candidate = `${src.styleNumber}-COPY`;
   let n = 2;
-  while (await prisma.style.findUnique({ where: { styleNumber: candidate } })) {
+  while (await prisma.style.findFirst({ where: { orgId: src.orgId, styleNumber: candidate } })) {
     candidate = `${src.styleNumber}-COPY${n}`;
     n++;
   }
 
   const copy = await prisma.style.create({
     data: {
+      orgId: src.orgId,
       styleNumber: candidate,
       name: `${src.name} (copy)`,
       brand: src.brand,
@@ -66,7 +68,7 @@ export async function duplicateStyle(srcId: number, userId: number) {
       await prisma.variant.create({
         data: {
           styleId: copy.id, colorId: nc.id, sizeId: newSizeId,
-          sku: `${candidate}-${c.code}-${oldSize.label}`,
+          sku: buildSku(candidate, c.code, oldSize.label),
         },
       });
     }
