@@ -49,7 +49,12 @@ async function main() {
   const pw = (plain) => bcrypt.hashSync(plain, 10);
 
   const demoOrg = await prisma.organization.create({
-    data: { name: "StyleCore Demo Co", slug: "stylecore-demo" },
+    data: {
+      name: "StyleCore Demo Co", slug: "stylecore-demo", plan: "ENTERPRISE",
+      brandColor: "#4f46e5", timezone: "Asia/Jakarta",
+      industry: "Fashion brand & garment development", country: "Indonesia",
+      website: "https://github.com/cumis1324/stylecore-plm",
+    },
   });
 
   const DEFAULT_PERMISSIONS = {
@@ -595,7 +600,7 @@ async function main() {
 
   // --- Second organization (multi-tenancy isolation proof) ---
   const org2 = await prisma.organization.create({
-    data: { name: "Bali Apparel Studio", slug: "bali-apparel" },
+    data: { name: "Bali Apparel Studio", slug: "bali-apparel", plan: "GROWTH", country: "Indonesia", industry: "Resort wear brand" },
   });
   await seedPermissions(org2.id);
   await prisma.user.create({

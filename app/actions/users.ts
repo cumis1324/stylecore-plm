@@ -9,6 +9,7 @@ import { logActivity } from "@/lib/activity";
 import { passwordPolicyMessage } from "@/lib/password";
 import { PERMISSION_MODULES, type PermissionLevel } from "@/lib/permissions";
 import { ROLES } from "@/lib/constants";
+import { checkUserLimit } from "@/lib/plans";
 
 async function requireAdmin() {
   const user = await requireUser();
@@ -24,6 +25,8 @@ export async function createUserAction(formData: FormData) {
   const password = String(formData.get("password") || "");
   const supplierIdRaw = String(formData.get("supplierId") || "");
   const fail = (msg: string): never => redirect(`/settings/users?error=${encodeURIComponent(msg)}`);
+  const limitError = await checkUserLimit(admin.orgId);
+  if (limitError) fail(limitError);
   if (!name || !email) fail("Name and email are required.");
   if (!(ROLES as readonly string[]).includes(role)) fail("Unknown role.");
   const policyError = passwordPolicyMessage(password);

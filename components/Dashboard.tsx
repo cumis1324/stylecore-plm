@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
@@ -7,8 +6,9 @@ import { bomTotal } from "@/lib/activity";
 import { parsePrefs } from "@/lib/prefs";
 import { saveDashboardPrefsAction } from "@/app/actions/settings";
 import { Card, PageHeader, StatusBadge } from "@/components/ui";
+import { getOnboardingState } from "@/lib/onboarding";
+import OnboardingCard from "@/components/OnboardingCard";
 
-export const metadata: Metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
 
 function Kpi({ label, value, sub, accent }: { label: string; value: string; sub: string; accent: string }) {
@@ -29,19 +29,14 @@ const WIDGET_OPTIONS = [
   { key: "activity", label: "Latest activity" },
 ] as const;
 
-export default async function DashboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ forbidden?: string }>;
-}) {
-  const { forbidden } = await searchParams;
+export default async function Dashboard({ forbidden }: { forbidden?: string }) {
   const user = await getCurrentUser();
   const orgId = user?.orgId;
   const now = new Date();
   const prefRecord = user ? await prisma.userPreference.findUnique({ where: { userId: user.id } }) : null;
   const prefs = parsePrefs(prefRecord?.data);
 
-  const [styles, samplesPending, milestones, recentStyles, recentActivity, overdueList, materialCount, teamCount, templateCount] = await Promise.all([
+  const [styles, samplesPending, milestones, recentStyles, recentActivity, overdueList] = await Promise.all([
     prisma.style.findMany({ where: { orgId }, include: { bomLines: true } }),
     prisma.sample.count({ where: { status: { in: ["REQUESTED", "IN_PRODUCTION", "SHIPPED", "RECEIVED"] }, style: { orgId } } }),
     prisma.milestone.findMany({ where: { style: { orgId } }, include: { style: true }, orderBy: { dueDate: "asc" } }),
@@ -53,18 +48,10 @@ export default async function DashboardPage({
       orderBy: { dueDate: "asc" },
       take: 6,
     }),
-    prisma.material.count({ where: { orgId } }),
-    prisma.user.count({ where: { orgId, active: true } }),
-    prisma.workflowTemplate.count({ where: { orgId } }),
   ]);
 
-  const showOnboarding = styles.length === 0 && user?.role === "ADMIN";
-  const onboardingSteps = [
-    { label: "Create your first style", href: "/styles/new", done: styles.length > 0 },
-    { label: "Add materials", href: "/materials", done: materialCount > 0 },
-    { label: "Invite your team", href: "/settings/users", done: teamCount > 1 },
-    { label: "Set FX rates & workflow templates", href: "/settings", done: templateCount > 0 },
-  ];
+  const onboarding = user && user.role !== "SUPPLIER" ? await getOnboardingState(user.orgId) : null;
+  const showOnboarding = Boolean(onboarding && !onboarding.complete && !(user?.org?.onboardingDismissed ?? false));
 
   const activeStyles = styles.filter((s) => s.status !== "COMPLETED").length;
   const overdueCount = milestones.filter((m) => isOverdue(m.dueDate, m.status)).length;
@@ -91,22 +78,7 @@ export default async function DashboardPage({
         </div>
       )}
 
-      {showOnboarding && (
-        <Card className="mb-5 p-5">
-          <h2 className="mb-1 text-sm font-semibold text-slate-900">Getting started</h2>
-          <p className="mb-4 text-xs text-slate-500">Your organization is new — work through these steps to set up StyleCore for your team.</p>
-          <ul className="space-y-2.5">
-            {onboardingSteps.map((s) => (
-              <li key={s.href} className="flex items-center gap-3 text-sm">
-                <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${s.done ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-400"}`}>
-                  {s.done ? "✓" : "○"}
-                </span>
-                <Link href={s.href} className={`font-medium hover:underline ${s.done ? "text-slate-400 line-through" : "text-indigo-600"}`}>{s.label}</Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+      {showOnboarding && onboarding && <OnboardingCard state={onboarding} />}
 
       <details className="mb-5 rounded-xl border border-slate-200 bg-white shadow-sm">
         <summary className="cursor-pointer px-5 py-3 text-sm font-medium text-slate-700">Customize dashboard widgets</summary>

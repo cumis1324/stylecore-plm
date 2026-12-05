@@ -13,10 +13,10 @@ export const dynamic = "force-dynamic";
 export default async function StylesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string; season?: string; archived?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; season?: string; archived?: string; error?: string }>;
 }) {
   const user = await requirePermission("STYLES", "VIEW");
-  const { q = "", status = "", season = "", archived = "" } = await searchParams;
+  const { q = "", status = "", season = "", archived = "", error = "" } = await searchParams;
   const showArchived = archived === "1";
   const styles = await prisma.style.findMany({
     where: {
@@ -43,6 +43,12 @@ export default async function StylesPage({
 
   return (
     <div>
+      {error && (
+        <div className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-inset ring-amber-200">
+          {error}{" "}
+          <Link href="/settings/billing" className="font-medium underline">View plan &amp; billing</Link>
+        </div>
+      )}
       <PageHeader
         title="Styles"
         subtitle={`${styles.length} style(s) — product master data across all seasons.${showArchived ? " Showing the archive." : ""}`}

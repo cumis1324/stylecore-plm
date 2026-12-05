@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { logoutAction } from "@/app/actions/auth";
 
 const STAFF_NAV = [
@@ -16,6 +17,8 @@ const STAFF_NAV = [
   { href: "/suppliers", label: "Suppliers", icon: "⚑" },
   { href: "/calendar", label: "Critical Path", icon: "◷" },
   { href: "/reports", label: "Reports", icon: "▨" },
+  { href: "/onboarding", label: "Getting Started", icon: "➤" },
+  { href: "/guide", label: "User Guide", icon: "?" },
   { href: "/settings", label: "Settings", icon: "⚙" },
 ];
 
@@ -23,19 +26,43 @@ const SUPPLIER_NAV = [
   { href: "/portal", label: "Vendor Portal", icon: "▦" },
 ];
 
-export default function Sidebar({ user, unreadCount = 0, orgName }: { user: { name: string; email: string; role: string; org?: { name: string } | null }; unreadCount?: number; orgName?: string }) {
-  const orgLabel = orgName ?? user.org?.name;
+interface SidebarOrg {
+  name: string;
+  logoUrl?: string | null;
+  brandColor?: string | null;
+}
+
+export default function Sidebar({ user, unreadCount = 0, orgName, org }: { user: { name: string; email: string; role: string; org?: SidebarOrg | null }; unreadCount?: number; orgName?: string; org?: SidebarOrg | null }) {
+  const orgData = org ?? user.org ?? null;
+  const orgLabel = orgName ?? orgData?.name;
+  const brand = orgData?.brandColor ? orgData.brandColor : "#6366f1";
+  const brandText = orgData?.brandColor ? orgData.brandColor : "#a5b4fc";
   const nav = user.role === "SUPPLIER" ? SUPPLIER_NAV : STAFF_NAV;
   return (
-    <aside className="print:hidden fixed inset-y-0 left-0 z-20 flex w-60 flex-col bg-slate-900 text-slate-200">
+    <aside
+      className="print:hidden fixed inset-y-0 left-0 z-20 flex w-60 flex-col bg-slate-900 text-slate-200"
+      style={{ "--brand": brand, "--brand-text": brandText } as CSSProperties}
+    >
       <div className="flex items-center gap-2.5 px-5 pb-2 pt-6">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500 text-lg font-bold text-white">
-          S
-        </div>
+        {orgData?.logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={orgData.logoUrl} alt={orgLabel ?? "Organization logo"} className="h-9 w-9 rounded-lg bg-white/10 object-contain" />
+        ) : (
+          <div
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-lg font-bold text-white"
+            style={{ backgroundColor: "var(--brand)" }}
+          >
+            {(orgLabel ?? "S").charAt(0).toUpperCase()}
+          </div>
+        )}
         <div>
           <div className="text-[15px] font-semibold leading-tight text-white">StyleCore PLM</div>
           <div className="text-[11px] leading-tight text-slate-400">Product Lifecycle Mgmt</div>
-          {orgLabel && <div className="text-[11px] font-medium leading-tight text-indigo-300">{orgLabel}</div>}
+          {orgLabel && (
+            <div className="text-[11px] font-medium leading-tight" style={{ color: "var(--brand-text)" }}>
+              {orgLabel}
+            </div>
+          )}
         </div>
       </div>
       <nav className="mt-6 flex-1 space-y-1 px-3">

@@ -14,6 +14,18 @@ model Organization {
   slug      String   @unique
   createdAt DateTime @default(now())
 
+  // V5: subscription plan + tenant branding + onboarding state
+  plan                 String  @default("STARTER") // STARTER | GROWTH | ENTERPRISE
+  logoUrl              String?
+  brandColor           String  @default("") // hex accent, e.g. #4f46e5
+  timezone             String  @default("Asia/Jakarta")
+  industry             String  @default("")
+  country              String  @default("")
+  website              String  @default("")
+  onboardingDismissed  Boolean @default(false)
+
+  upgradeRequests UpgradeRequest[]
+
   users             User[]
   suppliers         Supplier[]
   materials         Material[]
@@ -30,6 +42,19 @@ model Organization {
   workflowTemplates WorkflowTemplate[]
   currencyRates     CurrencyRate[]
   permissions       RolePermission[]
+}
+
+/** V5: manual-billing upgrade request (no online payment processing). */
+model UpgradeRequest {
+  id            Int          @id @default(autoincrement())
+  orgId         Int
+  org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  requestedPlan String // GROWTH | ENTERPRISE
+  note          String       @default("")
+  status        String       @default("PENDING") // PENDING | APPROVED | REJECTED
+  requestedById Int?
+  createdAt     DateTime     @default(now())
+  decidedAt     DateTime?
 }
 
 model RolePermission {

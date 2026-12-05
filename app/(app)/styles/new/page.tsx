@@ -7,11 +7,22 @@ import { requirePermission } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "New style" };
 
-export default async function NewStylePage() {
+export default async function NewStylePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
   await requirePermission("STYLES", "EDIT");
+  const { error } = await searchParams;
   return (
     <div className="max-w-3xl">
       <PageHeader title="New style" subtitle="Create a product in the line plan. A blank tech pack is created automatically." />
+      {error && (
+        <div className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-inset ring-amber-200">
+          {error}{" "}
+          <Link href="/settings/billing" className="font-medium underline">View plan &amp; billing</Link>
+        </div>
+      )}
       <Card className="p-6">
         <StyleForm action={createStyleAction} submitLabel="Create style" />
       </Card>

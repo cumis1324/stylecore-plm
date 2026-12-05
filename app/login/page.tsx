@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { loginAction } from "@/app/actions/auth";
 import { inputCls, labelCls } from "@/components/ui";
 
@@ -70,6 +71,11 @@ export default async function LoginPage({
           <a href="/register" className="font-medium text-indigo-300 hover:text-indigo-200">
             Create your organization workspace
           </a>
+        </p>
+        <p className="mt-2 text-center text-sm text-slate-400">
+          <Link href="/" className="hover:text-slate-200">← Back to home</Link>
+          <span className="mx-2 text-slate-600">·</span>
+          <Link href="/pricing" className="hover:text-slate-200">See pricing &amp; plans</Link>
         </p>
         <p className="mt-2 text-center text-xs text-slate-500">
           StyleCore PLM — Product Lifecycle Management for fashion and garment product development teams.

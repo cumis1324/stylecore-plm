@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkApiKey, pagination, pageMeta } from "@/lib/api";
 import { styleJson, getApiOrg } from "@/lib/apiv1";
+import { checkStyleLimit } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,8 @@ export async function POST(request: Request) {
     where: { orgId_styleNumber: { orgId: org.id, styleNumber } },
   });
   if (exists) return NextResponse.json({ error: `Style ${styleNumber} already exists` }, { status: 409 });
+  const limitError = await checkStyleLimit(org.id);
+  if (limitError) return NextResponse.json({ error: limitError, code: "PLAN_LIMIT" }, { status: 403 });
   const num = (v: unknown) => {
     const n = typeof v === "number" ? v : parseFloat(String(v ?? ""));
     return Number.isFinite(n) ? n : 0;

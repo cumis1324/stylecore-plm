@@ -4,6 +4,8 @@
 
 ![StyleCore PLM dashboard](docs/screenshots/dashboard.png)
 
+> **New in V5 — commercial readiness:** a public [landing page](#landing-page--pricing) and pricing page, a guided onboarding wizard, subscription plans with enforced limits and manual upgrade requests, tenant branding (logo, brand color, timezone), a full [user guide](docs/USER-GUIDE.md) and a [product one-pager](docs/PRODUCT-ONE-PAGER.md) for sales.
+
 ## Features
 
 - **Multi-Tenant Organizations** — every account belongs to an organization (workspace); all product data is isolated per organization and enforced server-side on every query. Self-service registration at `/register` creates a new organization with its own admin and a guided onboarding checklist; no cross-organization access is possible, including by direct URL.
@@ -40,6 +42,21 @@
 - **Workflow Templates** — admins define ordered approval steps per entity type (style, tech pack, sample, cost scenario) on `/settings`; new approvals follow the template step-by-step — only the current step can be decided, approving advances to the next.
 - **Reports & Configurable Dashboard** — `/reports` is a report builder (entity, columns, status filter) with on-screen results and CSV download; the dashboard's KPI/chart blocks can be shown or hidden per user (saved preferences).
 - **REST API v1** — JSON API for styles, materials, suppliers and purchase orders with API-key auth and pagination (see below).
+- **Public Landing & Pricing Pages** — anonymous visitors at `/` see a product landing page (value proposition, feature grid, screenshots, workflow, plan teaser); signed-in users get their dashboard at the same URL. `/pricing` compares the three plans against the limits the app actually enforces.
+- **Onboarding Wizard** — `/onboarding` guides a fresh workspace through setup (organization profile, first supplier, material, style, sample, invite a teammate) with completion detected from real data; a progress card shows on the dashboard until 100% (dismissible).
+- **Plans, Limits & Billing** — every organization runs on a plan (Starter / Growth / Enterprise). User and style limits are enforced server-side with clear upgrade messages — never a crash. `/settings/billing` shows the current plan, live usage vs. limits, a plan comparison, and a manual upgrade-request flow (requests are reviewed and activated by the StyleCore team; **no payment is processed in the app**).
+- **Tenant Branding** — `/settings/organization`: organization name, industry, country, website, timezone, a brand color applied as the sidebar accent (CSS variable), and a logo upload shown in the sidebar.
+- **User Guide (in-app)** — `/guide` summarizes the essentials and links the complete [User Guide](docs/USER-GUIDE.md).
+
+## Landing page & pricing
+
+| Plan | Price / month | Users | Styles |
+|---|---|---|---|
+| Starter | Rp 499.000 (≈ US$29) | 3 | 25 |
+| Growth | Rp 1.499.000 (≈ US$89) | 15 | 200 |
+| Enterprise | Rp 4.999.000 (≈ US$299) | Unlimited | Unlimited |
+
+New workspaces start on **Starter**; the seeded demo organization runs on **Enterprise**. Full feature comparison lives on the in-app `/pricing` page and in the [product one-pager](docs/PRODUCT-ONE-PAGER.md).
 
 ## REST API v1
 
@@ -200,15 +217,18 @@ V4 moves to PostgreSQL as the only supported database (SQLite support is dropped
 
 ```
 app/
+  page.tsx          Root: public landing page for visitors, dashboard for signed-in users
+  pricing/          Public pricing page (plans match the enforced limits)
   (app)/            Authenticated area (sidebar layout)
-    page.tsx        Dashboard
+    onboarding/     Guided setup wizard (real completion detection)
+    guide/          In-app user guide (links the full docs/USER-GUIDE.md)
     styles/         Style list (bulk actions, duplicate, archive), create/edit, detail (BOM v2, variants/SKUs, costing scenarios, RFQs, approvals, versions, samples, milestones, comments, photos/attachments, packaging & artwork, sustainability)
     inbox/          My Tasks inbox & notifications
     boards/         Visual range boards (drag-and-drop lifecycle columns)
     material-orders/  Material purchase orders with receiving
     dpp/            Digital Product Passport per style (QR code)
     reports/        Report builder + CSV download
-    settings/       FX rates, workflow templates, display currency, user administration, permission matrix, audit log, backup & restore, change password
+    settings/       FX rates, workflow templates, display currency, user administration, permission matrix, audit log, backup & restore, change password, organization branding, plan & billing
     styles/[id]/techpack/   Printable, versioned tech pack + editor
     materials/      Material & color library (CSV import/export)
     samples/        Sample room
@@ -227,22 +247,30 @@ app/
   api/reports/      Report-builder CSV export
   login/            Sign-in page
   register/         Organization self-service registration
-components/         Sidebar (role-aware), shared UI primitives, forms
-lib/                Prisma client, auth/session, constants, costing helpers, CSV + PO utilities, notifications, currency/FX, sustainability, report definitions, API-key auth, duplicate-style, dashboard preferences
+components/         Sidebar (role-aware, tenant branding), dashboard, landing page, onboarding card, shared UI primitives, forms
+lib/                Prisma client, auth/session, constants, costing helpers, CSV + PO utilities, notifications, currency/FX, sustainability, report definitions, API-key auth, duplicate-style, dashboard preferences, subscription plans & limit guards, onboarding state
+docs/
+  USER-GUIDE.md     Complete user guide (modules, roles, API, backup, deployment)
+  PRODUCT-ONE-PAGER.md  Sales one-pager (problem, solution, pricing, positioning)
 proxy.ts            Route guard: Supplier role is confined to the vendor portal
 prisma/
-  schema.prisma     Data model (User, Supplier, Material, Style, StyleColor, StyleSize, Variant, BomLine, TechPack, Measurement, Sample, Milestone, CostScenario, Rfq, RfqQuote, Approval, VersionHistory, QualityItem, PurchaseOrder, WipUpdate, LinePlan, Comment, Activity, Attachment, Notification, Board, BoardItem, MaterialOrder, PackagingItem, PackagingProof, CurrencyRate, UserPreference, WorkflowTemplate)
+  schema.prisma     Data model (Organization with plan & branding, UpgradeRequest, User, Supplier, Material, Style, StyleColor, StyleSize, Variant, BomLine, TechPack, Measurement, Sample, Milestone, CostScenario, Rfq, RfqQuote, Approval, VersionHistory, QualityItem, PurchaseOrder, WipUpdate, LinePlan, Comment, Activity, Attachment, Notification, Board, BoardItem, MaterialOrder, PackagingItem, PackagingProof, CurrencyRate, UserPreference, WorkflowTemplate)
   seed.js           Initial accounts and sample dataset (two organizations)
 tests/
-  unit/             Vitest unit tests for costing/SKU/currency/sustainability/password logic
+  unit/             Vitest unit tests for costing/SKU/currency/sustainability/password/plan-limit logic
   e2e.mjs           Playwright end-to-end smoke tests (npm run test:e2e)
   smoke-v4.mjs      Extended V4 verification suite (tenancy, security, backup)
+  smoke-v5.mjs      V5 verification suite (landing, pricing, onboarding, limits, billing, branding) + seed-limit-org.mjs helper
 Dockerfile          Multi-stage production image (standalone output)
 docker-compose.yml  App + PostgreSQL 16 stack
 .github/workflows/  CI: unit tests, migrate+seed smoke, build, lint
 ```
 
 ## Screenshots
+
+| Landing page (public) | Pricing (public) | Onboarding wizard |
+|---|---|---|
+| ![Landing page](docs/screenshots/landing.png) | ![Pricing](docs/screenshots/pricing.png) | ![Onboarding](docs/screenshots/onboarding.png) |
 
 | Dashboard | Styles | Style detail & BOM |
 |---|---|---|
@@ -276,12 +304,18 @@ docker-compose.yml  App + PostgreSQL 16 stack
 |---|
 | ![Settings](docs/screenshots/settings.png) |
 
+## Documentation
+
+- [User Guide](docs/USER-GUIDE.md) — getting started, every module, roles & permissions, REST API, backup and deployment.
+- [Product One-Pager](docs/PRODUCT-ONE-PAGER.md) — the sales summary: problem, solution, features, pricing and target customers.
+
 ## Roadmap
 
 - Outbound email delivery for inbox notifications (SMTP)
 - Barcode / QR labels per SKU for sample-room scanning
 - SSO / SAML and SCIM provisioning for enterprise identity providers
-- Per-organization branding (logo, colors) and custom domains
+- Custom domains per organization
+- Online payment integration for plan upgrades (currently manual review)
 
 ## License
 

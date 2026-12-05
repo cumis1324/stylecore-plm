@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/auth";
 import { assertPermission } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
 import { duplicateStyle } from "@/lib/duplicate";
+import { checkStyleLimit } from "@/lib/plans";
 
 function parseDate(v: FormDataEntryValue | null): Date | null {
   const s = String(v || "").trim();
@@ -16,6 +17,8 @@ function parseDate(v: FormDataEntryValue | null): Date | null {
 export async function createStyleAction(formData: FormData) {
   const user = await requireUser();
   await assertPermission(user, "STYLES", "EDIT");
+  const limitError = await checkStyleLimit(user.orgId);
+  if (limitError) redirect(`/styles/new?error=${encodeURIComponent(limitError)}`);
   const style = await prisma.style.create({
     data: {
       orgId: user.orgId,
@@ -114,6 +117,8 @@ export async function duplicateStyleAction(formData: FormData) {
   const id = Number(formData.get("id"));
   const source = await prisma.style.findFirst({ where: { id, orgId: user.orgId } });
   if (!source) throw new Error("Style not found");
+  const limitError = await checkStyleLimit(user.orgId);
+  if (limitError) redirect(`/styles/${id}?error=${encodeURIComponent(limitError)}`);
   const copy = await duplicateStyle(id, user.id, user.orgId);
   if (!copy) throw new Error("Style not found");
   revalidatePath("/styles");

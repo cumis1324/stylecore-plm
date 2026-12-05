@@ -29,6 +29,8 @@ export default async function SettingsPage() {
       />
 
       <div className="mb-6 flex flex-wrap gap-2">
+        <Link href="/settings/organization" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Organization</Link>
+        <Link href="/settings/billing" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Plan &amp; billing</Link>
         {isAdmin && (
           <>
             <Link href="/settings/users" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Users</Link>

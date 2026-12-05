@@ -40,14 +40,22 @@ export async function POST(request: Request) {
     NextResponse.redirect(new URL(`${returnTo}${returnTo.includes("?") ? "&" : "?"}${qs}`, request.url), 303);
 
   if (!(file instanceof File) || file.size === 0) return back("uploadError=No+file+selected");
-  if (!["STYLE", "SAMPLE"].includes(entityType) || !Number.isFinite(entityId)) {
+  if (!["STYLE", "SAMPLE", "ORG"].includes(entityType) || !Number.isFinite(entityId)) {
     return back("uploadError=Invalid+upload+target");
   }
+  if (entityType === "ORG" && !(file.type || "").startsWith("image/")) {
+    return back("uploadError=Organization+logo+must+be+an+image");
+  }
   // Parent must belong to the user's org (Sample has no orgId; scope via its style).
+  // ORG uploads are the tenant logo: own org only, Admin only.
   const parentOk =
     entityType === "STYLE"
       ? await prisma.style.findFirst({ where: { id: entityId, orgId: user.orgId }, select: { id: true } })
-      : await prisma.sample.findFirst({ where: { id: entityId, style: { orgId: user.orgId } }, select: { id: true } });
+      : entityType === "ORG"
+        ? entityId === user.orgId && user.role === "ADMIN"
+          ? { id: entityId }
+          : null
+        : await prisma.sample.findFirst({ where: { id: entityId, style: { orgId: user.orgId } }, select: { id: true } });
   if (!parentOk) return back("uploadError=Upload+target+not+found");
 
   if (file.size > MAX_BYTES) return back("uploadError=File+too+large+(max+5+MB)");
@@ -77,6 +85,12 @@ export async function POST(request: Request) {
 
   if (entityType === "STYLE") {
     await logActivity(entityId, user.id, "ATTACHMENT_ADDED", `${attachment.kind === "PHOTO" ? "Photo" : "File"} uploaded: ${file.name}`);
+  }
+  if (entityType === "ORG") {
+    await prisma.organization.update({ where: { id: user.orgId }, data: { logoUrl: attachment.url } });
+    await logActivity(null, user.id, "ORG_LOGO_UPDATED", `Organization logo updated: ${file.name}`, {
+      orgId: user.orgId, entityType: "ORGANIZATION", entityId: user.orgId,
+    });
   }
   return back("uploaded=1");
 }
