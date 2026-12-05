@@ -1,8 +1,6 @@
 # StyleCore PLM
 
-**StyleCore PLM** is a full-stack **Product Lifecycle Management (PLM)** web application for fashion and garment product development — built as a portfolio project. It covers the complete journey of a garment style from concept to production: product master data, bill of materials with automatic costing, tech packs, sample tracking, supplier management and critical-path milestones.
-
-> StyleCore PLM is an **original implementation** written from scratch. It is *inspired by* the workflows of enterprise PLM tools such as Centric PLM, but contains no proprietary code, data or assets from any commercial product.
+**StyleCore PLM** is a production-ready, full-stack **Product Lifecycle Management (PLM)** web application for fashion and garment product development teams. It covers the complete journey of a garment style from concept to production: product master data, bill of materials with automatic costing, tech packs, sample tracking, supplier management and critical-path milestones.
 
 ![StyleCore PLM dashboard](docs/screenshots/dashboard.png)
 
@@ -44,7 +42,7 @@ npm install
 # 2. Create your environment file
 cp .env.example .env
 
-# 3. Create the database and load realistic seed data
+# 3. Create the database and load the initial data
 npx prisma migrate dev --name init
 npm run db:seed
 
@@ -67,9 +65,9 @@ All accounts are seeded by `prisma/seed.js`:
 | Designer | `design@stylecore.demo` | `design123` |
 | Supplier | `supplier@stylecore.demo` | `supplier123` |
 
-### Seed data
+### Sample data
 
-The seed loads a realistic garment-development dataset: 9 styles across 3 fictional brands (ATELIER NOIR, STUDIO BASICS, NORDLYS), 14 materials, 4 suppliers (Indonesia, Bangladesh, China, Turkey), 38 BOM lines, 10 samples and 40 critical-path milestones in mixed statuses — including overdue items so the dashboard and alerts are meaningful on first run.
+The seed loads realistic sample data for evaluation: 9 styles across 3 brands (ATELIER NOIR, STUDIO BASICS, NORDLYS), 14 materials, 4 suppliers (Indonesia, Bangladesh, China, Turkey), 38 BOM lines, 10 samples and 40 critical-path milestones in mixed statuses — including overdue items so the dashboard and alerts are meaningful on first run. The sample data can be removed and replaced with your team's real product data.
 
 ### Production build
 
@@ -96,18 +94,24 @@ components/         Sidebar, shared UI primitives, forms
 lib/                Prisma client, auth/session, constants, activity logging
 prisma/
   schema.prisma     Data model (User, Style, BomLine, Material, Supplier, Sample, Milestone, TechPack, Measurement, Comment, Activity)
-  seed.js           Demo dataset
+  seed.js           Initial accounts and sample dataset
 ```
 
 ## Screenshots
 
-| Dashboard | Style detail & BOM | Tech pack |
+| Dashboard | Styles | Style detail & BOM |
 |---|---|---|
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Style detail](docs/screenshots/style-detail.png) | ![Tech pack](docs/screenshots/techpack.png) |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Styles](docs/screenshots/styles.png) | ![Style detail](docs/screenshots/style-detail.png) |
 
-_Add screenshots to `docs/screenshots/` after running the app locally._
+| Tech pack | Material library | Sample room |
+|---|---|---|
+| ![Tech pack](docs/screenshots/techpack.png) | ![Material library](docs/screenshots/materials.png) | ![Samples](docs/screenshots/samples.png) |
 
-## Roadmap ideas
+| Suppliers | Critical path | Sign in |
+|---|---|---|
+| ![Suppliers](docs/screenshots/suppliers.png) | ![Critical path](docs/screenshots/calendar.png) | ![Sign in](docs/screenshots/login.png) |
+
+## Roadmap
 
 - Image uploads for styles and sample photos
 - Purchase orders and bulk-production tracking
@@ -117,4 +121,4 @@ _Add screenshots to `docs/screenshots/` after running the app locally._
 
 ## License
 
-MIT — free to use as a learning and portfolio reference.
+MIT

@@ -66,7 +66,7 @@ export default async function LoginPage({
           </div>
         </div>
         <p className="mt-4 text-center text-xs text-slate-500">
-          StyleCore PLM — an original portfolio project inspired by enterprise PLM tools.
+          StyleCore PLM — Product Lifecycle Management for fashion and garment product development teams.
         </p>
       </div>
     </div>
