@@ -41,7 +41,7 @@ async function login(ctx, email, password) {
   await page.locator('input[name="password"]').fill(password);
   await Promise.all([
     page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 15000 }).catch(() => null),
-    page.locator('button[type="submit"]').click(),
+    page.locator('form:has(input[name="password"]) button[type="submit"]').click(),
   ]);
   await page.waitForTimeout(500);
   return page;

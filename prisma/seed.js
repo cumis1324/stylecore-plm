@@ -481,6 +481,13 @@ async function main() {
     for (const [stage, pct, note] of wips) {
       await prisma.wipUpdate.create({ data: { poId: po.id, stage, pctComplete: pct, note } });
     }
+    const tradeTerms = {
+      "PO-2601": { incoterm: "FOB", paymentTerms: "T/T 30 days after B/L date" },
+      "PO-2602": { incoterm: "CIF", paymentTerms: "L/C at sight" },
+      "PO-2603": { incoterm: "FOB", paymentTerms: "T/T 60 days after B/L date" },
+      "PO-2604": { incoterm: "DDP", paymentTerms: "T/T 30 days after delivery" },
+    }[poNumber];
+    if (tradeTerms) await prisma.purchaseOrder.update({ where: { id: po.id }, data: tradeTerms });
   }
 
   // --- Line plans AW26 per brand (+ SS26 context) ---

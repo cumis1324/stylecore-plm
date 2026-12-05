@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { Badge, Card, PageHeader, inputCls } from "@/components/ui";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Audit log" };
 export const dynamic = "force-dynamic";
@@ -13,6 +15,7 @@ export default async function AuditPage({
 }: {
   searchParams: Promise<{ action?: string; entityType?: string; userId?: string }>;
 }) {
+  const locale = await getLocale();
   const admin = await requireUser();
   if (admin.role !== "ADMIN") redirect("/settings");
   const { action, entityType, userId } = await searchParams;
@@ -35,7 +38,7 @@ export default async function AuditPage({
 
   return (
     <div>
-      <PageHeader title="Audit log" subtitle={`Every significant action in ${admin.org.name}, newest first (latest 200).`} />
+      <PageHeader title={t(locale, "page.audit.title")} subtitle={`Every significant action in ${admin.org.name}, newest first (latest 200).`} />
       <Card className="mb-5 p-4">
         <form className="flex flex-wrap items-end gap-3" method="get">
           <label className="block">

@@ -17,45 +17,7 @@ export function Badge({ tone, children }: { tone: string; children: ReactNode })
   );
 }
 
-export function StatusBadge({ status }: { status: string }) {
-  const map: Record<string, { tone: string; label: string }> = {
-    CONCEPT: { tone: "slate", label: "Concept" },
-    DEVELOPMENT: { tone: "blue", label: "Development" },
-    SAMPLE: { tone: "violet", label: "Sample" },
-    COSTING: { tone: "amber", label: "Costing" },
-    PRODUCTION: { tone: "blue", label: "Production" },
-    COMPLETED: { tone: "green", label: "Completed" },
-    REQUESTED: { tone: "slate", label: "Requested" },
-    IN_PRODUCTION: { tone: "blue", label: "In Production" },
-    SHIPPED: { tone: "violet", label: "Shipped" },
-    RECEIVED: { tone: "amber", label: "Received" },
-    APPROVED: { tone: "green", label: "Approved" },
-    APPLIED: { tone: "green", label: "Applied" },
-    REJECTED: { tone: "red", label: "Rejected" },
-    PENDING: { tone: "slate", label: "Pending" },
-    IN_PROGRESS: { tone: "amber", label: "In Progress" },
-    DONE: { tone: "green", label: "Done" },
-    OVERDUE: { tone: "red", label: "Overdue" },
-    OPEN: { tone: "blue", label: "Open" },
-    QUOTES_RECEIVED: { tone: "violet", label: "Quotes Received" },
-    AWARDED: { tone: "green", label: "Awarded" },
-    CLOSED: { tone: "slate", label: "Closed" },
-    SUBMITTED: { tone: "blue", label: "Submitted" },
-    ISSUED: { tone: "slate", label: "Issued" },
-    QC: { tone: "amber", label: "QC" },
-    DELIVERED: { tone: "green", label: "Delivered" },
-    CANCELLED: { tone: "red", label: "Cancelled" },
-    PASS: { tone: "green", label: "Pass" },
-    FAIL: { tone: "red", label: "Fail" },
-    DRAFT: { tone: "slate", label: "Draft" },
-    ORDERED: { tone: "blue", label: "Ordered" },
-    PARTIALLY_RECEIVED: { tone: "amber", label: "Partially Received" },
-    IN_PROOF: { tone: "violet", label: "In Proof" },
-    CHANGES_REQUESTED: { tone: "red", label: "Changes Requested" },
-  };
-  const m = map[status] ?? { tone: "slate", label: status };
-  return <Badge tone={m.tone}>{m.label}</Badge>;
-}
+export { StatusBadge } from "./StatusBadge";
 
 export function PageHeader({
   title, subtitle, action,

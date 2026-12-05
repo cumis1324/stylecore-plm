@@ -6,6 +6,8 @@ import { importMaterialsAction } from "@/app/actions/imports";
 import { MATERIAL_TYPES, money } from "@/lib/constants";
 import { Badge, Card, Field, PageHeader, inputCls } from "@/components/ui";
 import { requirePermission } from "@/lib/permissions";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Material Library" };
 export const dynamic = "force-dynamic";
@@ -75,6 +77,7 @@ export default async function MaterialsPage({
 }: {
   searchParams: Promise<{ q?: string; type?: string; edit?: string; error?: string; importReport?: string; importError?: string }>;
 }) {
+  const locale = await getLocale();
   const user = await requirePermission("MATERIALS", "VIEW");
   const { q = "", type = "", edit = "", error = "", importReport = "", importError = "" } = await searchParams;
   const [materials, suppliers] = await Promise.all([
@@ -96,8 +99,8 @@ export default async function MaterialsPage({
   return (
     <div>
       <PageHeader
-        title="Material & Color Library"
-        subtitle={`${materials.length} material(s) — fabrics, trims, labels and packaging used across all BOMs.`}
+        title={t(locale, "page.materials.title")}
+        subtitle={t(locale, "page.materials.subtitle", { count: materials.length })}
         action={
           <div className="flex gap-2">
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- file download */}

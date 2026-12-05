@@ -14,10 +14,9 @@ import {
 } from "@/app/actions/packaging";
 import { setCurrencyAction } from "@/app/actions/settings";
 import {
-  fmtDate, isOverdue, money, SAMPLE_STATUSES, SAMPLE_STATUS_LABELS, SAMPLE_TYPE_LABELS,
-  MILESTONE_STATUSES, MILESTONE_STATUS_LABELS, toISODate,
-  APPROVAL_ENTITY_TYPES, APPROVAL_ENTITY_LABELS, ROLES,
-  PACKAGING_TYPES, PACKAGING_TYPE_LABELS, PROOF_STATUSES, PROOF_STATUS_LABELS, CURRENCIES,
+  fmtDate, isOverdue, money, SAMPLE_STATUSES, MILESTONE_STATUSES, toISODate,
+  APPROVAL_ENTITY_TYPES, ROLES,
+  PACKAGING_TYPES, PROOF_STATUSES, CURRENCIES,
 } from "@/lib/constants";
 import { bomTotal, bomLineCost, scenarioLanded, scenarioRetail } from "@/lib/activity";
 import { parseStepsJson } from "@/lib/approvals";
@@ -29,6 +28,8 @@ import Attachments from "@/components/Attachments";
 import MentionText from "@/components/MentionText";
 import { specForSize, parseTolerance, overallResult, type PointResult } from "@/lib/measurements";
 import { Badge, Card, Field, PageHeader, PrimaryLink, StatusBadge, inputCls } from "@/components/ui";
+import { statusLabel, typeLabel } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,7 @@ export default async function StyleDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ bomColor?: string; uploadError?: string; uploaded?: string }>;
 }) {
+  const locale = await getLocale();
   const user = await requirePermission("STYLES", "VIEW");
   const { id } = await params;
   const { bomColor, uploadError, uploaded } = await searchParams;
@@ -513,7 +515,7 @@ export default async function StyleDetailPage({
               <div key={s.id} className="px-5 py-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="text-sm">
-                    <span className="font-medium text-slate-800">{SAMPLE_TYPE_LABELS[s.type] ?? s.type}</span>{" "}
+                    <span className="font-medium text-slate-800">{typeLabel(locale, "sampleType", s.type)}</span>{" "}
                     <span className="text-slate-500">· size {s.size} · qty {s.quantity}</span>
                     <div className="text-xs text-slate-400">
                       {s.supplier?.name ?? "No supplier"} · due {fmtDate(s.dueDate)}
@@ -529,7 +531,7 @@ export default async function StyleDetailPage({
                     <input type="hidden" name="dueDate" value={toISODate(s.dueDate)} />
                     <input type="hidden" name="fittingComments" value={s.fittingComments} />
                     <select name="status" defaultValue={s.status} className={selectSm}>
-                      {SAMPLE_STATUSES.map((st) => <option key={st} value={st}>{SAMPLE_STATUS_LABELS[st]}</option>)}
+                      {SAMPLE_STATUSES.map((st) => <option key={st} value={st}>{statusLabel(locale, st)}</option>)}
                     </select>
                     <button type="submit" className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">Save</button>
                   </form>
@@ -629,7 +631,7 @@ export default async function StyleDetailPage({
                     <form action={updateMilestoneStatusAction} className="flex items-center gap-1.5">
                       <input type="hidden" name="id" value={m.id} />
                       <select name="status" defaultValue={m.status} className={selectSm}>
-                        {MILESTONE_STATUSES.map((st) => <option key={st} value={st}>{MILESTONE_STATUS_LABELS[st]}</option>)}
+                        {MILESTONE_STATUSES.map((st) => <option key={st} value={st}>{statusLabel(locale, st)}</option>)}
                       </select>
                       <button type="submit" className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">Save</button>
                     </form>
@@ -673,7 +675,7 @@ export default async function StyleDetailPage({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-sm">
                   <span className="font-medium text-slate-800">{a.title}</span>{" "}
-                  <Badge tone="violet">{APPROVAL_ENTITY_LABELS[a.entityType] ?? a.entityType}</Badge>{" "}
+                  <Badge tone="violet">{typeLabel(locale, "approvalEntity", a.entityType)}</Badge>{" "}
                   <span className="text-slate-500">{a.entityLabel}</span>
                   <div className="text-xs text-slate-400">
                     Approver role: {a.approverRole} · requested {fmtDate(a.createdAt)}
@@ -728,7 +730,7 @@ export default async function StyleDetailPage({
           <Field label="Request title"><input name="title" required placeholder="e.g. PP sample sign-off" className={inputCls} /></Field>
           <Field label="Entity type">
             <select name="entityType" className={inputCls}>
-              {APPROVAL_ENTITY_TYPES.map((t) => <option key={t} value={t}>{APPROVAL_ENTITY_LABELS[t]}</option>)}
+              {APPROVAL_ENTITY_TYPES.map((t) => <option key={t} value={t}>{typeLabel(locale, "approvalEntity", t)}</option>)}
             </select>
           </Field>
           <Field label="Entity label"><input name="entityLabel" placeholder="e.g. Tech pack v2" className={inputCls} /></Field>
@@ -757,7 +759,7 @@ export default async function StyleDetailPage({
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <span className="text-sm font-medium text-slate-800">{item.name}</span>{" "}
-                  <Badge tone="blue">{PACKAGING_TYPE_LABELS[item.type] ?? item.type}</Badge>
+                  <Badge tone="blue">{typeLabel(locale, "packagingType", item.type)}</Badge>
                   {item.spec && <div className="mt-0.5 text-xs text-slate-500">{item.spec}</div>}
                 </div>
                 <form action={deletePackagingItemAction}>
@@ -779,7 +781,7 @@ export default async function StyleDetailPage({
                     <form action={updateProofAction} className="mt-2 flex flex-wrap items-center gap-2">
                       <input type="hidden" name="id" value={p.id} />
                       <select name="status" defaultValue={p.status} className={selectSm}>
-                        {PROOF_STATUSES.map((s) => <option key={s} value={s}>{PROOF_STATUS_LABELS[s]}</option>)}
+                        {PROOF_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(locale, s)}</option>)}
                       </select>
                       <input name="comment" placeholder="Proof comment…" className="min-w-48 flex-1 rounded-md border border-slate-300 px-2 py-1 text-xs" />
                       <button type="submit" className="rounded-md bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-700">Update proof</button>
@@ -791,7 +793,7 @@ export default async function StyleDetailPage({
               <form action={addProofVersionAction} className="mt-3 flex flex-wrap items-center gap-2">
                 <input type="hidden" name="itemId" value={item.id} />
                 <select name="status" defaultValue="IN_PROOF" className={selectSm}>
-                  {PROOF_STATUSES.map((s) => <option key={s} value={s}>{PROOF_STATUS_LABELS[s]}</option>)}
+                  {PROOF_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(locale, s)}</option>)}
                 </select>
                 <input name="comment" placeholder="What changed in this version…" className="min-w-48 flex-1 rounded-md border border-slate-300 px-2 py-1 text-xs" />
                 <button type="submit" className="rounded-md bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500">+ New artwork version</button>
@@ -805,13 +807,13 @@ export default async function StyleDetailPage({
           <Field label="Item name"><input name="name" required placeholder="e.g. Woven main label" className={inputCls} /></Field>
           <Field label="Type">
             <select name="type" className={inputCls}>
-              {PACKAGING_TYPES.map((t) => <option key={t} value={t}>{PACKAGING_TYPE_LABELS[t]}</option>)}
+              {PACKAGING_TYPES.map((t) => <option key={t} value={t}>{typeLabel(locale, "packagingType", t)}</option>)}
             </select>
           </Field>
           <Field label="Specification"><input name="spec" placeholder="e.g. 45×15mm, damask weave" className={inputCls} /></Field>
           <Field label="First proof status">
             <select name="proofStatus" className={inputCls}>
-              {PROOF_STATUSES.map((s) => <option key={s} value={s}>{PROOF_STATUS_LABELS[s]}</option>)}
+              {PROOF_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(locale, s)}</option>)}
             </select>
           </Field>
           <div className="md:col-span-3">

@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { createSupplierAction, updateSupplierAction, deleteSupplierAction } from "@/app/actions/suppliers";
 import { Card, Field, PageHeader, Stars, inputCls } from "@/components/ui";
 import { requirePermission } from "@/lib/permissions";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Suppliers" };
 export const dynamic = "force-dynamic";
@@ -46,6 +48,7 @@ export default async function SuppliersPage({
 }: {
   searchParams: Promise<{ edit?: string }>;
 }) {
+  const locale = await getLocale();
   const user = await requirePermission("SUPPLIERS", "VIEW");
   const { edit = "" } = await searchParams;
   const suppliers = await prisma.supplier.findMany({
@@ -57,7 +60,7 @@ export default async function SuppliersPage({
 
   return (
     <div>
-      <PageHeader title="Suppliers" subtitle={`${suppliers.length} supplier(s) — factories, mills and trim vendors.`} />
+      <PageHeader title={t(locale, "page.suppliers.title")} subtitle={t(locale, "page.suppliers.subtitle", { count: suppliers.length })} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className="h-fit p-5">
           <h2 className="mb-4 text-sm font-semibold text-slate-900">{editing ? `Edit ${editing.name}` : "Add supplier"}</h2>

@@ -10,6 +10,8 @@ import { compositionBreakdown, styleSustainability } from "@/lib/sustainability"
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/lib/permissions";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +24,7 @@ export async function generateMetadata({ params }: { params: Promise<{ styleId: 
 }
 
 export default async function DppPage({ params }: { params: Promise<{ styleId: string }> }) {
+  const locale = await getLocale();
   const user = await requirePermission("STYLES", "VIEW");
   const { styleId } = await params;
   const id = Number(styleId);
@@ -55,7 +58,7 @@ export default async function DppPage({ params }: { params: Promise<{ styleId: s
   return (
     <div className="mx-auto max-w-4xl">
       <PageHeader
-        title={`Digital Product Passport`}
+        title={t(locale, "page.dpp.title")}
         subtitle={`${style.styleNumber} — ${style.name}`}
         action={<Link href={`/styles/${style.id}`} className="text-sm font-medium text-slate-500 hover:text-slate-800">← Back to style</Link>}
       />

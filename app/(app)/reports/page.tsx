@@ -3,6 +3,8 @@ import Link from "next/link";
 import { REPORT_DEFS, REPORT_ENTITIES } from "@/lib/reports";
 import { Card, PageHeader, labelCls } from "@/components/ui";
 import { requirePermission } from "@/lib/permissions";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Reports" };
 export const dynamic = "force-dynamic";
@@ -12,6 +14,7 @@ export default async function ReportsPage({
 }: {
   searchParams: Promise<{ entity?: string; cols?: string | string[]; status?: string }>;
 }) {
+  const locale = await getLocale();
   const user = await requirePermission("REPORTS", "VIEW");
   const sp = await searchParams;
   const entity = sp.entity && REPORT_DEFS[sp.entity] ? sp.entity : "styles";
@@ -33,8 +36,8 @@ export default async function ReportsPage({
   return (
     <div>
       <PageHeader
-        title="Report Builder"
-        subtitle="Pick an entity, choose the columns you need, filter by status, then review or download the result as CSV."
+        title={t(locale, "page.reports.title")}
+        subtitle={t(locale, "page.reports.subtitle")}
         action={
           <a href={`/api/reports/export?${exportQs}`} className="inline-flex items-center rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500">
             Download CSV ({rows.length} rows)

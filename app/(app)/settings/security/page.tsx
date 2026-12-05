@@ -7,6 +7,8 @@ import {
   confirmTotpEnrollmentAction, disableTotpAction, startTotpEnrollmentAction,
 } from "@/app/actions/two-factor";
 import { Badge, Card, Field, PageHeader, inputCls } from "@/components/ui";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Security & two-factor authentication" };
 export const dynamic = "force-dynamic";
@@ -16,6 +18,7 @@ export default async function SecuritySettingsPage({
 }: {
   searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
+  const locale = await getLocale();
   const user = await requireUser();
   const { error, saved } = await searchParams;
   const enrolling = !user.totpEnabled && Boolean(user.totpSecret);
@@ -24,7 +27,7 @@ export default async function SecuritySettingsPage({
   return (
     <div>
       <PageHeader
-        title="Security"
+        title={t(locale, "page.security.title")}
         subtitle="Two-factor authentication (TOTP) for your own account. Available to every role."
       />
       <Card className="max-w-lg p-5">

@@ -4,6 +4,8 @@ import { upsertLinePlanAction, deleteLinePlanAction, carryoverSeasonAction } fro
 import { money, BRANDS, SEASONS } from "@/lib/constants";
 import { Badge, Card, Field, PageHeader, inputCls } from "@/components/ui";
 import { requirePermission } from "@/lib/permissions";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Line Plan" };
@@ -22,6 +24,7 @@ export default async function LinePlanPage({
 }: {
   searchParams: Promise<{ coCopied?: string; coSkipped?: string; coFrom?: string; coTo?: string; coDetail?: string; coError?: string }>;
 }) {
+  const locale = await getLocale();
   const user = await requirePermission("STYLES", "VIEW");
   const sp = await searchParams;
   const [plans, styles, pos] = await Promise.all([
@@ -44,8 +47,8 @@ export default async function LinePlanPage({
   return (
     <div>
       <PageHeader
-        title="Line Plan"
-        subtitle="Season assortment planning per brand: targets for styles, units and budget vs. actuals computed live from styles and purchase orders."
+        title={t(locale, "page.linePlan.title")}
+        subtitle={t(locale, "page.linePlan.subtitle")}
       />
 
       <div className="space-y-6">

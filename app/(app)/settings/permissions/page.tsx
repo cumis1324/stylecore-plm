@@ -6,6 +6,8 @@ import { savePermissionsAction } from "@/app/actions/users";
 import { DEFAULT_PERMISSIONS, MODULE_LABELS, PERMISSION_MODULES, type PermissionLevel } from "@/lib/permissions";
 import { ROLES } from "@/lib/constants";
 import { Card, PageHeader } from "@/components/ui";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Permissions" };
 export const dynamic = "force-dynamic";
@@ -17,6 +19,7 @@ export default async function PermissionsPage({
 }: {
   searchParams: Promise<{ saved?: string }>;
 }) {
+  const locale = await getLocale();
   const admin = await requireUser();
   if (admin.role !== "ADMIN") redirect("/settings");
   const { saved } = await searchParams;
@@ -28,7 +31,7 @@ export default async function PermissionsPage({
   return (
     <div>
       <PageHeader
-        title="Role permissions"
+        title={t(locale, "page.permissions.title")}
         subtitle="Control what each role can see and change, per module. Admins always have full access. Supplier accounts use the vendor portal and are not affected."
       />
       {saved && <div className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 ring-1 ring-inset ring-emerald-200">Permissions saved.</div>}

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth";
 import { changePasswordAction } from "@/app/actions/auth";
 import { Card, Field, PageHeader, inputCls } from "@/components/ui";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Change password" };
 export const dynamic = "force-dynamic";
@@ -11,11 +13,12 @@ export default async function ChangePasswordPage({
 }: {
   searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
+  const locale = await getLocale();
   await requireUser();
   const { error, saved } = await searchParams;
   return (
     <div>
-      <PageHeader title="Change password" subtitle="Update the password for your own account." />
+      <PageHeader title={t(locale, "page.password.title")} subtitle="Update the password for your own account." />
       <Card className="max-w-lg p-5">
         {error && (
           <div className="mb-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-inset ring-rose-200">{error}</div>

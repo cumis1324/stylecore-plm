@@ -7,11 +7,14 @@ import { getDisplayCurrency, getRates } from "@/lib/currency";
 import { parseTemplateSteps } from "@/lib/approvals";
 import { APPROVAL_ENTITY_LABELS, CURRENCIES, ROLES } from "@/lib/constants";
 import { Badge, Card, Field, PageHeader, inputCls } from "@/components/ui";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
+  const locale = await getLocale();
   const user = await requirePermission("SETTINGS", "VIEW");
   const isAdmin = user.role === "ADMIN";
   const [rates, displayCurrency, templates] = await Promise.all([
@@ -24,8 +27,8 @@ export default async function SettingsPage() {
   return (
     <div>
       <PageHeader
-        title="Settings"
-        subtitle="Display currency, FX rates and approval workflow templates."
+        title={t(locale, "page.settings.title")}
+        subtitle={t(locale, "page.settings.subtitle")}
       />
 
       <div className="mb-6 flex flex-wrap gap-2">
@@ -38,6 +41,7 @@ export default async function SettingsPage() {
             <Link href="/settings/audit" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Audit log</Link>
             <Link href="/settings/backup" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Backup &amp; restore</Link>
             <Link href="/settings/api" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">API keys &amp; webhooks</Link>
+            <Link href="/settings/integrations" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">ERP integration</Link>
           </>
         )}
         <Link href="/settings/password" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Change password</Link>

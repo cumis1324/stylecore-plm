@@ -5,11 +5,14 @@ import { createRfqAction } from "@/app/actions/costing";
 import { fmtDate, isOverdue, money } from "@/lib/constants";
 import { Card, Field, PageHeader, StatusBadge, inputCls } from "@/components/ui";
 import { requirePermission } from "@/lib/permissions";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "RFQs & Costing" };
 
 export default async function RfqsPage() {
+  const locale = await getLocale();
   const user = await requirePermission("STYLES", "VIEW");
   const [rfqs, styles] = await Promise.all([
     prisma.rfq.findMany({
@@ -23,8 +26,8 @@ export default async function RfqsPage() {
   return (
     <div>
       <PageHeader
-        title="RFQs & Costing"
-        subtitle="Requests for quotation sent to factories. Collect quotes, compare price / MOQ / lead time, and award the winning supplier."
+        title={t(locale, "page.rfqs.title")}
+        subtitle={t(locale, "page.rfqs.subtitle")}
       />
       <Card className="mb-6">
         <div className="overflow-x-auto">

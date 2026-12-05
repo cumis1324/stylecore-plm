@@ -6,10 +6,11 @@ import {
 } from "@/app/actions/material-orders";
 import {
   fmtDate, isOverdue, money, toISODate,
-  MATERIAL_ORDER_STATUSES, MATERIAL_ORDER_STATUS_LABELS,
-} from "@/lib/constants";
+  MATERIAL_ORDER_STATUSES, } from "@/lib/constants";
 import { Card, Field, PageHeader, StatusBadge, inputCls } from "@/components/ui";
 import { requirePermission } from "@/lib/permissions";
+import { statusLabel, t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Material Purchase Orders" };
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ export default async function MaterialOrdersPage({
 }: {
   searchParams: Promise<{ status?: string }>;
 }) {
+  const locale = await getLocale();
   const user = await requirePermission("ORDERS", "VIEW");
   const { status = "" } = await searchParams;
   const [orders, materials, suppliers] = await Promise.all([
@@ -39,8 +41,8 @@ export default async function MaterialOrdersPage({
   return (
     <div>
       <PageHeader
-        title="Material Purchase Orders"
-        subtitle={`${orders.length} material PO(s) — fabric, trim and label bookings. Open order value: ${money(openValue)}.`}
+        title={t(locale, "page.materialOrders.title")}
+        subtitle={t(locale, "page.materialOrders.subtitle", { count: orders.length, value: money(openValue) })}
       />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
@@ -78,7 +80,7 @@ export default async function MaterialOrdersPage({
             </div>
             <Field label="Status">
               <select name="status" className={inputCls} defaultValue="ORDERED">
-                {MATERIAL_ORDER_STATUSES.map((s) => <option key={s} value={s}>{MATERIAL_ORDER_STATUS_LABELS[s]}</option>)}
+                {MATERIAL_ORDER_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(locale, s)}</option>)}
               </select>
             </Field>
             <Field label="Notes">
@@ -94,7 +96,7 @@ export default async function MaterialOrdersPage({
           <form method="get" className="mb-4 flex items-center gap-3">
             <select name="status" defaultValue={status} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
               <option value="">All statuses</option>
-              {MATERIAL_ORDER_STATUSES.map((s) => <option key={s} value={s}>{MATERIAL_ORDER_STATUS_LABELS[s]}</option>)}
+              {MATERIAL_ORDER_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(locale, s)}</option>)}
             </select>
             <button type="submit" className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">Filter</button>
           </form>
@@ -136,7 +138,7 @@ export default async function MaterialOrdersPage({
                     <form action={updateMaterialOrderStatusAction} className="flex items-center gap-2">
                       <input type="hidden" name="id" value={o.id} />
                       <select name="status" defaultValue={o.status} className={selectSm}>
-                        {MATERIAL_ORDER_STATUSES.map((s) => <option key={s} value={s}>{MATERIAL_ORDER_STATUS_LABELS[s]}</option>)}
+                        {MATERIAL_ORDER_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(locale, s)}</option>)}
                       </select>
                       <button type="submit" className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">Set status</button>
                     </form>

@@ -5,6 +5,8 @@ import { requireUser } from "@/lib/auth";
 import { createUserAction, resetUserPasswordAction, toggleUserActiveAction } from "@/app/actions/users";
 import { ROLES } from "@/lib/constants";
 import { Badge, Card, Field, PageHeader, inputCls } from "@/components/ui";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "User administration" };
 export const dynamic = "force-dynamic";
@@ -14,6 +16,7 @@ export default async function UsersAdminPage({
 }: {
   searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
+  const locale = await getLocale();
   const admin = await requireUser();
   if (admin.role !== "ADMIN") redirect("/settings");
   const { error, saved } = await searchParams;
@@ -24,7 +27,7 @@ export default async function UsersAdminPage({
 
   return (
     <div>
-      <PageHeader title="Users" subtitle={`Team members of ${admin.org.name}. Deactivated users cannot sign in.`} />
+      <PageHeader title={t(locale, "page.users.title")} subtitle={`Team members of ${admin.org.name}. Deactivated users cannot sign in.`} />
       {error && <div className="mb-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-inset ring-rose-200">{error}</div>}
       {saved && <div className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 ring-1 ring-inset ring-emerald-200">Saved.</div>}
 

@@ -29,6 +29,9 @@ model Organization {
   apiKeys  ApiKey[]
   webhooks Webhook[]
 
+  erpIntegrations ErpIntegration[]
+  syncLogs        SyncLog[]
+
   users             User[]
   suppliers         Supplier[]
   materials         Material[]
@@ -111,6 +114,33 @@ model ApiKey {
   lastUsedAt  DateTime?
   revokedAt   DateTime?
   createdAt   DateTime     @default(now())
+}
+
+/** V7: generic outbound ERP connector configuration for one organization. */
+model ErpIntegration {
+  id        Int          @id @default(autoincrement())
+  orgId     Int
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name      String       @default("Primary ERP")
+  baseUrl   String // endpoint base URL that receives JSON pushes
+  apiKey    String       @default("") // sent as X-Api-Key + used as HMAC signing key
+  enabled   Boolean      @default(false)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+/** V7: one ERP sync attempt (test connection or entity push). */
+model SyncLog {
+  id           Int          @id @default(autoincrement())
+  orgId        Int
+  org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  entity       String // CONNECTION | STYLE | PURCHASE_ORDER
+  entityRef    String       @default("") // e.g. style number or PO number; "" for connection tests / bulk pushes
+  action       String // TEST | PUSH
+  status       String // SUCCESS | FAILED
+  responseCode Int?
+  message      String       @default("")
+  createdAt    DateTime     @default(now())
 }
 
 /** V6: outbound webhook subscription for one organization. */
@@ -385,6 +415,8 @@ model PurchaseOrder {
   exFactoryDate DateTime?
   shipDate      DateTime?
   status        String       @default("ISSUED") // ISSUED | IN_PRODUCTION | QC | SHIPPED | DELIVERED | CANCELLED
+  incoterm      String       @default("FOB") // V7: trade terms for commercial documents
+  paymentTerms  String       @default("")
   notes         String       @default("")
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt

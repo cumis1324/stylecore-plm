@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { restoreBackupAction } from "@/app/actions/backup";
 import { Card, Field, PageHeader, inputCls } from "@/components/ui";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Backup & restore" };
 export const dynamic = "force-dynamic";
@@ -12,12 +14,13 @@ export default async function BackupPage({
 }: {
   searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
+  const locale = await getLocale();
   const admin = await requireUser();
   if (admin.role !== "ADMIN") redirect("/settings");
   const { error, saved } = await searchParams;
   return (
     <div>
-      <PageHeader title="Backup & restore" subtitle={`Export or restore all product data of ${admin.org.name}. User accounts are not part of organization backups.`} />
+      <PageHeader title={t(locale, "page.backup.title")} subtitle={`Export or restore all product data of ${admin.org.name}. User accounts are not part of organization backups.`} />
       {error && <div className="mb-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-inset ring-rose-200">{error}</div>}
       {saved && <div className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700 ring-1 ring-inset ring-emerald-200">{saved}</div>}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">

@@ -4,11 +4,14 @@ import { getCurrentUser } from "@/lib/auth";
 import { getOnboardingState } from "@/lib/onboarding";
 import { restoreOnboardingAction } from "@/app/actions/onboarding";
 import { Card, PageHeader } from "@/components/ui";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Getting started" };
 export const dynamic = "force-dynamic";
 
 export default async function OnboardingPage() {
+  const locale = await getLocale();
   const user = await getCurrentUser();
   if (!user) return null;
   const state = await getOnboardingState(user.orgId);
@@ -17,8 +20,8 @@ export default async function OnboardingPage() {
   return (
     <div className="max-w-3xl">
       <PageHeader
-        title="Getting started with StyleCore"
-        subtitle="Work through these steps to set up your workspace. Progress is detected automatically from your real data."
+        title={t(locale, "page.onboarding.title")}
+        subtitle={t(locale, "page.onboarding.subtitle")}
       />
 
       <Card className="mb-6 p-5">

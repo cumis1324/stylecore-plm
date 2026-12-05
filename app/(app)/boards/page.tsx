@@ -5,11 +5,14 @@ import { createBoardAction, deleteBoardAction } from "@/app/actions/boards";
 import { BRANDS, fmtDate, SEASONS } from "@/lib/constants";
 import { Card, Field, PageHeader, PrimaryLink, inputCls } from "@/components/ui";
 import { requirePermission } from "@/lib/permissions";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Visual Boards" };
 export const dynamic = "force-dynamic";
 
 export default async function BoardsPage() {
+  const locale = await getLocale();
   const user = await requirePermission("BOARDS", "VIEW");
   const boards = await prisma.board.findMany({
     where: { orgId: user.orgId },
@@ -20,8 +23,8 @@ export default async function BoardsPage() {
   return (
     <div>
       <PageHeader
-        title="Visual Boards"
-        subtitle="Drag-and-drop range boards — arrange styles by lifecycle stage for range reviews and assortment planning."
+        title={t(locale, "page.boards.title")}
+        subtitle={t(locale, "page.boards.subtitle")}
       />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className="h-fit p-5">

@@ -1,30 +1,32 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { logoutAction } from "@/app/actions/auth";
+import { t, type Locale } from "@/lib/i18n";
+import LocaleSwitcher from "@/components/LocaleSwitcher";
 
 const STAFF_NAV = [
-  { href: "/", label: "Dashboard", icon: "▦" },
-  { href: "/inbox", label: "My Tasks / Inbox", icon: "✉" },
-  { href: "/styles", label: "Styles", icon: "✂" },
-  { href: "/boards", label: "Visual Boards", icon: "▤" },
-  { href: "/materials", label: "Material Library", icon: "▦" },
-  { href: "/samples", label: "Samples", icon: "✎" },
-  { href: "/rfqs", label: "RFQs & Costing", icon: "◈" },
-  { href: "/quality", label: "Quality & Compliance", icon: "✓" },
-  { href: "/orders", label: "Purchase Orders", icon: "▣" },
-  { href: "/material-orders", label: "Material Orders", icon: "▧" },
-  { href: "/line-plan", label: "Line Plan", icon: "▥" },
-  { href: "/change-requests", label: "Change Requests", icon: "⇄" },
-  { href: "/suppliers", label: "Suppliers", icon: "⚑" },
-  { href: "/calendar", label: "Critical Path", icon: "◷" },
-  { href: "/reports", label: "Reports", icon: "▨" },
-  { href: "/onboarding", label: "Getting Started", icon: "➤" },
-  { href: "/guide", label: "User Guide", icon: "?" },
-  { href: "/settings", label: "Settings", icon: "⚙" },
+  { href: "/", key: "nav.dashboard", icon: "▦" },
+  { href: "/inbox", key: "nav.inbox", icon: "✉" },
+  { href: "/styles", key: "nav.styles", icon: "✂" },
+  { href: "/boards", key: "nav.boards", icon: "▤" },
+  { href: "/materials", key: "nav.materials", icon: "▦" },
+  { href: "/samples", key: "nav.samples", icon: "✎" },
+  { href: "/rfqs", key: "nav.rfqs", icon: "◈" },
+  { href: "/quality", key: "nav.quality", icon: "✓" },
+  { href: "/orders", key: "nav.orders", icon: "▣" },
+  { href: "/material-orders", key: "nav.materialOrders", icon: "▧" },
+  { href: "/line-plan", key: "nav.linePlan", icon: "▥" },
+  { href: "/change-requests", key: "nav.changeRequests", icon: "⇄" },
+  { href: "/suppliers", key: "nav.suppliers", icon: "⚑" },
+  { href: "/calendar", key: "nav.calendar", icon: "◷" },
+  { href: "/reports", key: "nav.reports", icon: "▨" },
+  { href: "/onboarding", key: "nav.onboarding", icon: "➤" },
+  { href: "/guide", key: "nav.guide", icon: "?" },
+  { href: "/settings", key: "nav.settings", icon: "⚙" },
 ];
 
 const SUPPLIER_NAV = [
-  { href: "/portal", label: "Vendor Portal", icon: "▦" },
+  { href: "/portal", key: "nav.portal", icon: "▦" },
 ];
 
 interface SidebarOrg {
@@ -33,7 +35,7 @@ interface SidebarOrg {
   brandColor?: string | null;
 }
 
-export default function Sidebar({ user, unreadCount = 0, orgName, org }: { user: { name: string; email: string; role: string; org?: SidebarOrg | null }; unreadCount?: number; orgName?: string; org?: SidebarOrg | null }) {
+export default function Sidebar({ user, unreadCount = 0, orgName, org, locale = "en" }: { user: { name: string; email: string; role: string; org?: SidebarOrg | null }; unreadCount?: number; orgName?: string; org?: SidebarOrg | null; locale?: Locale }) {
   const orgData = org ?? user.org ?? null;
   const orgLabel = orgName ?? orgData?.name;
   const brand = orgData?.brandColor ? orgData.brandColor : "#6366f1";
@@ -58,7 +60,7 @@ export default function Sidebar({ user, unreadCount = 0, orgName, org }: { user:
         )}
         <div>
           <div className="text-[15px] font-semibold leading-tight text-white">StyleCore PLM</div>
-          <div className="text-[11px] leading-tight text-slate-400">Product Lifecycle Mgmt</div>
+          <div className="text-[11px] leading-tight text-slate-400">{t(locale, "nav.tagline")}</div>
           {orgLabel && (
             <div className="text-[11px] font-medium leading-tight" style={{ color: "var(--brand-text)" }}>
               {orgLabel}
@@ -71,13 +73,13 @@ export default function Sidebar({ user, unreadCount = 0, orgName, org }: { user:
           <input
             type="search"
             name="q"
-            placeholder="Search styles, materials, POs…"
+            placeholder={t(locale, "nav.searchPlaceholder")}
             aria-label="Global search"
             className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
           />
         </form>
       )}
-      <nav className="mt-4 flex-1 space-y-1 px-3">
+      <nav className="mt-4 min-h-0 flex-1 space-y-1 overflow-y-auto px-3">
         {nav.map((item) => (
           <Link
             key={item.href}
@@ -85,7 +87,7 @@ export default function Sidebar({ user, unreadCount = 0, orgName, org }: { user:
             className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white"
           >
             <span className="w-4 text-center text-slate-400">{item.icon}</span>
-            <span className="flex-1">{item.label}</span>
+            <span className="flex-1">{t(locale, item.key)}</span>
             {item.href === "/inbox" && unreadCount > 0 && (
               <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
                 {unreadCount}
@@ -100,11 +102,14 @@ export default function Sidebar({ user, unreadCount = 0, orgName, org }: { user:
         <span className="mt-2 inline-block rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-indigo-300 ring-1 ring-inset ring-slate-700">
           {user.role}
         </span>
-        <form action={logoutAction} className="mt-3">
-          <button type="submit" className="text-xs font-medium text-slate-400 hover:text-white">
-            Sign out →
-          </button>
-        </form>
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <form action={logoutAction}>
+            <button type="submit" className="text-xs font-medium text-slate-400 hover:text-white">
+              {t(locale, "common.signOut")} →
+            </button>
+          </form>
+          <LocaleSwitcher locale={locale} dark />
+        </div>
       </div>
     </aside>
   );

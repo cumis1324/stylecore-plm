@@ -5,6 +5,8 @@ import { PLANS, PLAN_ORDER, formatIdr, getOrgUsage, getPlanDef, platformOrgSlug,
 import { decideUpgradeRequestAction, requestUpgradeAction } from "@/app/actions/billing";
 import { fmtDate } from "@/lib/constants";
 import { Badge, Card, PageHeader, inputCls } from "@/components/ui";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Plan & billing" };
 export const dynamic = "force-dynamic";
@@ -35,6 +37,7 @@ export default async function BillingPage({
 }: {
   searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
+  const locale = await getLocale();
   const { error, saved } = await searchParams;
   const user = await requireUser();
   const isAdmin = user.role === "ADMIN";
@@ -60,7 +63,7 @@ export default async function BillingPage({
   return (
     <div>
       <PageHeader
-        title="Plan & billing"
+        title={t(locale, "page.billing.title")}
         subtitle="Your subscription plan, current usage against its limits, and upgrade requests."
       />
       {error && <div className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-inset ring-rose-200">{error}</div>}

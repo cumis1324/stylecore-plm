@@ -6,6 +6,8 @@ import { requirePermission } from "@/lib/permissions";
 import { deleteWebhookAction, revokeApiKeyAction, toggleWebhookAction } from "@/app/actions/apikeys";
 import { CreateApiKeyForm, CreateWebhookForm } from "@/components/ApiAdmin";
 import { Badge, Card, PageHeader } from "@/components/ui";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "API keys & webhooks" };
 export const dynamic = "force-dynamic";
@@ -15,6 +17,7 @@ function fmt(d: Date | null): string {
 }
 
 export default async function ApiSettingsPage() {
+  const locale = await getLocale();
   const user = await requirePermission("SETTINGS", "VIEW");
   if (user.role !== "ADMIN") redirect("/settings");
 
@@ -32,7 +35,7 @@ export default async function ApiSettingsPage() {
   return (
     <div>
       <PageHeader
-        title="API keys & webhooks"
+        title={t(locale, "page.api.title")}
         subtitle="Per-organization credentials for the REST API v1 and outbound event webhooks for this workspace."
       />
       <p className="mb-6 text-sm text-slate-500">

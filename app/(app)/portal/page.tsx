@@ -6,9 +6,11 @@ import { addQuoteAction } from "@/app/actions/costing";
 import { addWipUpdateAction } from "@/app/actions/orders";
 import { updateSampleAction } from "@/app/actions/samples";
 import {
-  fmtDate, isOverdue, money, SAMPLE_STATUSES, SAMPLE_STATUS_LABELS, WIP_STAGES, toISODate,
+  fmtDate, isOverdue, money, SAMPLE_STATUSES, WIP_STAGES, toISODate,
 } from "@/lib/constants";
 import { Badge, Card, PageHeader, StatusBadge } from "@/components/ui";
+import { t, statusLabel } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Vendor Portal" };
@@ -16,12 +18,13 @@ export const metadata: Metadata = { title: "Vendor Portal" };
 const selectSm = "rounded-md border border-slate-300 px-2 py-1 text-xs";
 
 export default async function PortalPage() {
+  const locale = await getLocale();
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.role !== "SUPPLIER" || !user.supplierId) {
     return (
       <div>
-        <PageHeader title="Vendor Portal" subtitle="This area is reserved for supplier accounts." />
+        <PageHeader title={t(locale, "page.portal.title")} subtitle="This area is reserved for supplier accounts." />
         <Card className="p-6 text-sm text-slate-600">
           You are signed in as {user.name} ({user.role}). The vendor portal shows each supplier only their own
           samples, RFQs and purchase orders. Sign in with a supplier account to use it.
@@ -57,7 +60,7 @@ export default async function PortalPage() {
   return (
     <div>
       <PageHeader
-        title={`Vendor Portal — ${supplier?.name ?? "Supplier"}`}
+        title={`${t(locale, "page.portal.title")} — ${supplier?.name ?? "Supplier"}`}
         subtitle="Your samples, open RFQs and purchase orders. You only see data assigned to your company."
         action={<Badge tone="blue">{supplier?.country ?? ""}</Badge>}
       />
@@ -87,7 +90,7 @@ export default async function PortalPage() {
                 <input type="hidden" name="fittingComments" value={s.fittingComments} />
                 <StatusBadge status={s.status} />
                 <select name="status" defaultValue={s.status} className={selectSm}>
-                  {SAMPLE_STATUSES.map((st) => <option key={st} value={st}>{SAMPLE_STATUS_LABELS[st]}</option>)}
+                  {SAMPLE_STATUSES.map((st) => <option key={st} value={st}>{statusLabel(locale, st)}</option>)}
                 </select>
                 <button type="submit" className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">Update</button>
               </form>

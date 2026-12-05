@@ -3,9 +3,11 @@ import Link from "next/link";
 import type { Milestone, Style } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createMilestoneAction, updateMilestoneStatusAction, deleteMilestoneAction } from "@/app/actions/milestones";
-import { fmtDate, isOverdue, MILESTONE_STATUSES, MILESTONE_STATUS_LABELS } from "@/lib/constants";
+import { fmtDate, isOverdue, MILESTONE_STATUSES } from "@/lib/constants";
 import { Card, Field, PageHeader, StatusBadge, inputCls } from "@/components/ui";
 import { requirePermission } from "@/lib/permissions";
+import { t, statusLabel, type Locale } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Critical Path" };
 export const dynamic = "force-dynamic";
@@ -14,7 +16,7 @@ const selectSm = "rounded-md border border-slate-300 px-2 py-1 text-xs";
 
 type MilestoneWithStyle = Milestone & { style: Style };
 
-function MilestoneRow({ m }: { m: MilestoneWithStyle }) {
+function MilestoneRow({ m, locale }: { m: MilestoneWithStyle; locale: Locale }) {
   const isOd = isOverdue(m.dueDate, m.status);
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3">
@@ -33,7 +35,7 @@ function MilestoneRow({ m }: { m: MilestoneWithStyle }) {
         <form action={updateMilestoneStatusAction} className="flex items-center gap-1.5">
           <input type="hidden" name="id" value={m.id} />
           <select name="status" defaultValue={m.status} className={selectSm}>
-            {MILESTONE_STATUSES.map((st) => <option key={st} value={st}>{MILESTONE_STATUS_LABELS[st]}</option>)}
+            {MILESTONE_STATUSES.map((st) => <option key={st} value={st}>{statusLabel(locale, st)}</option>)}
           </select>
           <button type="submit" className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">Save</button>
         </form>
@@ -46,14 +48,14 @@ function MilestoneRow({ m }: { m: MilestoneWithStyle }) {
   );
 }
 
-function MilestoneSection({ title, items, empty }: { title: string; items: MilestoneWithStyle[]; empty: string }) {
+function MilestoneSection({ title, items, empty, locale }: { title: string; items: MilestoneWithStyle[]; empty: string; locale: Locale }) {
   return (
     <Card className="mb-6">
       <h2 className="border-b border-slate-100 px-5 py-4 text-sm font-semibold text-slate-900">
         {title} ({items.length})
       </h2>
       <div className="divide-y divide-slate-100">
-        {items.map((m) => <MilestoneRow key={m.id} m={m} />)}
+        {items.map((m) => <MilestoneRow key={m.id} m={m} locale={locale} />)}
         {items.length === 0 && <p className="px-5 py-6 text-sm text-slate-500">{empty}</p>}
       </div>
     </Card>
@@ -61,6 +63,7 @@ function MilestoneSection({ title, items, empty }: { title: string; items: Miles
 }
 
 export default async function CalendarPage() {
+  const locale = await getLocale();
   const user = await requirePermission("STYLES", "VIEW");
   const [milestones, styles] = await Promise.all([
     prisma.milestone.findMany({ where: { style: { orgId: user.orgId } }, include: { style: true }, orderBy: { dueDate: "asc" } }),
@@ -73,8 +76,8 @@ export default async function CalendarPage() {
   return (
     <div>
       <PageHeader
-        title="Critical Path / Calendar"
-        subtitle={`${milestones.length} milestones across all styles — ${overdue.length} overdue, ${upcoming.length} upcoming, ${done.length} done.`}
+        title={t(locale, "page.calendar.title")}
+        subtitle={t(locale, "page.calendar.subtitle", { count: milestones.length, overdue: overdue.length, upcoming: upcoming.length, done: done.length })}
         action={
           <a
             href="/api/calendar.ics"
@@ -109,9 +112,9 @@ export default async function CalendarPage() {
         </form>
       </Card>
 
-      <MilestoneSection title="Overdue" items={overdue} empty="No overdue milestones. The critical path is on track." />
-      <MilestoneSection title="Upcoming" items={upcoming} empty="No upcoming milestones." />
-      <MilestoneSection title="Completed" items={done} empty="No completed milestones yet." />
+      <MilestoneSection locale={locale} title="Overdue" items={overdue} empty="No overdue milestones. The critical path is on track." />
+      <MilestoneSection locale={locale} title="Upcoming" items={upcoming} empty="No upcoming milestones." />
+      <MilestoneSection locale={locale} title="Completed" items={done} empty="No completed milestones yet." />
     </div>
   );
 }

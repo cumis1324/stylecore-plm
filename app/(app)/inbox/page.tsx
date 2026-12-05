@@ -6,6 +6,8 @@ import { ensureOverdueMilestoneNotifications } from "@/lib/notify";
 import { markNotificationReadAction, markAllNotificationsReadAction } from "@/app/actions/notifications";
 import { fmtDate } from "@/lib/constants";
 import { Badge, Card, PageHeader } from "@/components/ui";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "My Tasks & Inbox" };
 export const dynamic = "force-dynamic";
@@ -20,6 +22,7 @@ const TYPE_TONES: Record<string, string> = {
 };
 
 export default async function InboxPage() {
+  const locale = await getLocale();
   const user = await requireUser();
   await ensureOverdueMilestoneNotifications(user.id);
   const notifications = await prisma.notification.findMany({
@@ -32,8 +35,8 @@ export default async function InboxPage() {
   return (
     <div>
       <PageHeader
-        title="My Tasks & Inbox"
-        subtitle={`${unread} unread notification(s) — approvals waiting on your role, sample updates, RFQ quotes and overdue milestones.`}
+        title={t(locale, "page.inbox.title")}
+        subtitle={t(locale, "page.inbox.subtitle", { count: unread })}
         action={
           unread > 0 ? (
             <form action={markAllNotificationsReadAction}>

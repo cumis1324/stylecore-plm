@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { ensureOverdueMilestoneNotifications, unreadCount } from "@/lib/notify";
 import Sidebar from "@/components/Sidebar";
 import Dashboard from "@/components/Dashboard";
+import { getLocale } from "@/lib/locale-server";
 import Landing from "@/components/Landing";
 
 export const metadata: Metadata = {
@@ -28,10 +29,11 @@ export default async function RootPage({
   const { forbidden } = await searchParams;
   await ensureOverdueMilestoneNotifications(user.id);
   const unread = await unreadCount(user.id);
+  const locale = await getLocale();
 
   return (
     <div className="min-h-screen">
-      <Sidebar user={user} unreadCount={unread} orgName={user.org?.name} />
+      <Sidebar user={user} unreadCount={unread} orgName={user.org?.name} locale={locale} />
       <main className="print-area px-5 py-8 md:ml-60 md:px-10">
         <Dashboard forbidden={forbidden} />
       </main>

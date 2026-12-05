@@ -3,10 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { addQuoteAction, awardQuoteAction, updateRfqStatusAction } from "@/app/actions/costing";
-import { fmtDate, money, RFQ_STATUSES, RFQ_STATUS_LABELS } from "@/lib/constants";
+import { fmtDate, money, RFQ_STATUSES } from "@/lib/constants";
 import { Badge, Card, Field, PageHeader, StatusBadge, inputCls } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/lib/permissions";
+import { statusLabel } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +21,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function RfqDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const locale = await getLocale();
   const user = await requirePermission("STYLES", "VIEW");
   const { id } = await params;
   const [rfq, suppliers] = await Promise.all([
@@ -45,7 +48,7 @@ export default async function RfqDetailPage({ params }: { params: Promise<{ id: 
           <form action={updateRfqStatusAction} className="flex items-center gap-2">
             <input type="hidden" name="id" value={rfq.id} />
             <select name="status" defaultValue={rfq.status} className="rounded-md border border-slate-300 px-2 py-1.5 text-sm">
-              {RFQ_STATUSES.map((s) => <option key={s} value={s}>{RFQ_STATUS_LABELS[s]}</option>)}
+              {RFQ_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(locale, s)}</option>)}
             </select>
             <button type="submit" className="rounded-lg bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-200">Set status</button>
           </form>

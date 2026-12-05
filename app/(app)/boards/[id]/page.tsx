@@ -3,12 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { addStyleToBoardAction, removeStyleFromBoardAction } from "@/app/actions/boards";
-import { STYLE_STATUSES, STYLE_STATUS_LABELS } from "@/lib/constants";
+import { STYLE_STATUSES } from "@/lib/constants";
 import { bomTotal } from "@/lib/activity";
 import BoardClient, { type BoardColumn } from "@/components/BoardClient";
 import { Card, PageHeader, inputCls } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/lib/permissions";
+import { statusLabel } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function BoardDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const locale = await getLocale();
   const user = await requirePermission("BOARDS", "VIEW");
   const { id } = await params;
   const boardId = Number(id);
@@ -48,7 +51,7 @@ export default async function BoardDetailPage({ params }: { params: Promise<{ id
 
   const columns: BoardColumn[] = STYLE_STATUSES.map((status) => ({
     status,
-    label: STYLE_STATUS_LABELS[status],
+    label: statusLabel(locale, status),
     cards: board.items
       .filter((i) => i.style.status === status)
       .sort((a, b) => a.position - b.position)

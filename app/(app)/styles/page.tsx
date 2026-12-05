@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { fmtDate, money, SEASONS, STYLE_STATUSES, STYLE_STATUS_LABELS } from "@/lib/constants";
+import { fmtDate, money, SEASONS, STYLE_STATUSES } from "@/lib/constants";
 import { bomTotal } from "@/lib/activity";
 import { Card, PageHeader, PrimaryLink, StatusBadge, inputCls } from "@/components/ui";
 import { bulkStylesAction } from "@/app/actions/styles";
 import { importStylesAction } from "@/app/actions/imports";
 import { requirePermission } from "@/lib/permissions";
+import { t, statusLabel } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Styles" };
 export const dynamic = "force-dynamic";
@@ -16,6 +18,7 @@ export default async function StylesPage({
 }: {
   searchParams: Promise<{ q?: string; status?: string; season?: string; archived?: string; error?: string; importReport?: string; importError?: string }>;
 }) {
+  const locale = await getLocale();
   const user = await requirePermission("STYLES", "VIEW");
   const { q = "", status = "", season = "", archived = "", error = "", importReport = "", importError = "" } = await searchParams;
   const showArchived = archived === "1";
@@ -51,8 +54,8 @@ export default async function StylesPage({
         </div>
       )}
       <PageHeader
-        title="Styles"
-        subtitle={`${styles.length} style(s) — product master data across all seasons.${showArchived ? " Showing the archive." : ""}`}
+        title={t(locale, "page.styles.title")}
+        subtitle={`${t(locale, "page.styles.subtitle", { count: styles.length })}${showArchived ? t(locale, "page.styles.subtitleArchive") : ""}`}
         action={
           <div className="flex gap-2">
             <Link href={showArchived ? "/styles" : "/styles?archived=1"} className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
@@ -91,7 +94,7 @@ export default async function StylesPage({
           <select name="status" defaultValue={status} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
             <option value="">All statuses</option>
             {STYLE_STATUSES.map((s) => (
-              <option key={s} value={s}>{STYLE_STATUS_LABELS[s]}</option>
+              <option key={s} value={s}>{statusLabel(locale, s)}</option>
             ))}
           </select>
           <select name="season" defaultValue={season} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
@@ -117,7 +120,7 @@ export default async function StylesPage({
             <option value="" disabled>Choose an action…</option>
             <optgroup label="Set lifecycle status">
               {STYLE_STATUSES.map((s) => (
-                <option key={s} value={`STATUS:${s}`}>Status → {STYLE_STATUS_LABELS[s]}</option>
+                <option key={s} value={`STATUS:${s}`}>Status → {statusLabel(locale, s)}</option>
               ))}
             </optgroup>
             <option value="ARCHIVE">Archive selected</option>

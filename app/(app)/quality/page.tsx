@@ -3,10 +3,12 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { createQualityItemAction, updateQualityItemAction, deleteQualityItemAction } from "@/app/actions/quality";
 import {
-  fmtDate, isOverdue, QUALITY_TYPES, QUALITY_TYPE_LABELS, QUALITY_STATUSES, QUALITY_RESULTS, toISODate,
+  fmtDate, isOverdue, QUALITY_TYPES, QUALITY_STATUSES, QUALITY_RESULTS, toISODate,
 } from "@/lib/constants";
 import { Badge, Card, Field, PageHeader, StatusBadge, inputCls } from "@/components/ui";
 import { requirePermission } from "@/lib/permissions";
+import { t, typeLabel } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Quality & Compliance" };
@@ -14,6 +16,7 @@ export const metadata: Metadata = { title: "Quality & Compliance" };
 const selectSm = "rounded-md border border-slate-300 px-2 py-1 text-xs";
 
 export default async function QualityPage() {
+  const locale = await getLocale();
   const user = await requirePermission("QUALITY", "VIEW");
   const [items, styles, suppliers] = await Promise.all([
     prisma.qualityItem.findMany({
@@ -31,8 +34,8 @@ export default async function QualityPage() {
   return (
     <div>
       <PageHeader
-        title="Quality & Compliance"
-        subtitle="Lab dips, strike-offs, test reports, inspections and CAPA tracking across all styles and suppliers."
+        title={t(locale, "page.quality.title")}
+        subtitle={t(locale, "page.quality.subtitle")}
         action={
           <div className="flex gap-2">
             <Badge tone="amber">{open.length} open</Badge>
@@ -62,7 +65,7 @@ export default async function QualityPage() {
                 const overdue = isOverdue(i.dueDate, i.status);
                 return (
                   <tr key={i.id} className="align-top hover:bg-slate-50">
-                    <td className="px-5 py-3"><Badge tone="violet">{QUALITY_TYPE_LABELS[i.type] ?? i.type}</Badge></td>
+                    <td className="px-5 py-3"><Badge tone="violet">{typeLabel(locale, "qualityType", i.type)}</Badge></td>
                     <td className="px-5 py-3">
                       <div className="font-medium text-slate-800">{i.title}</div>
                       {i.comments && <div className="mt-0.5 max-w-60 text-xs text-slate-500">{i.comments}</div>}
@@ -114,7 +117,7 @@ export default async function QualityPage() {
         <form action={createQualityItemAction} className="grid grid-cols-2 gap-3 p-5 md:grid-cols-4">
           <Field label="Type">
             <select name="type" className={inputCls}>
-              {QUALITY_TYPES.map((t) => <option key={t} value={t}>{QUALITY_TYPE_LABELS[t]}</option>)}
+              {QUALITY_TYPES.map((t) => <option key={t} value={t}>{typeLabel(locale, "qualityType", t)}</option>)}
             </select>
           </Field>
           <Field label="Title"><input name="title" required placeholder="e.g. Lab dip round 2 — Sage" className={inputCls} /></Field>

@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/auth";
 import { removeOrgLogoAction, updateOrganizationAction } from "@/app/actions/organization";
 import { PLANS, getPlanDef } from "@/lib/plans";
 import { Badge, Card, Field, PageHeader, inputCls } from "@/components/ui";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Organization" };
 export const dynamic = "force-dynamic";
@@ -20,6 +22,7 @@ export default async function OrganizationSettingsPage({
 }: {
   searchParams: Promise<{ error?: string; saved?: string; uploaded?: string; uploadError?: string }>;
 }) {
+  const locale = await getLocale();
   const { error, saved, uploaded, uploadError } = await searchParams;
   const user = await requireUser();
   const isAdmin = user.role === "ADMIN";
@@ -31,7 +34,7 @@ export default async function OrganizationSettingsPage({
   return (
     <div>
       <PageHeader
-        title="Organization"
+        title={t(locale, "page.organization.title")}
         subtitle="Your workspace profile and branding — shown across the sidebar and your team's pages."
       />
       {error && <div className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-inset ring-rose-200">{error}</div>}

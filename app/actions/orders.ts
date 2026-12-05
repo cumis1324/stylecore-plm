@@ -39,6 +39,8 @@ export async function createPoAction(formData: FormData) {
       unitPrice: num(formData.get("unitPrice")),
       exFactoryDate: parseDate(formData.get("exFactoryDate")),
       shipDate: parseDate(formData.get("shipDate")),
+      incoterm: String(formData.get("incoterm") || "FOB"),
+      paymentTerms: String(formData.get("paymentTerms") || "").trim(),
       status: String(formData.get("status") || "ISSUED"),
       notes: String(formData.get("notes") || "").trim(),
     },
@@ -65,6 +67,20 @@ export async function updatePoStatusAction(formData: FormData) {
   await logActivity(po.styleId, user.id, "PO_UPDATED", `${po.poNumber} status → ${status}`);
   revalidatePath("/orders");
   revalidatePath("/portal");
+}
+
+/** V7: edit trade terms (incoterm + payment terms) used by commercial documents. */
+export async function updatePoTradeTermsAction(formData: FormData) {
+  const user = await requireUser();
+  await assertPermission(user, "ORDERS", "EDIT");
+  const id = Number(formData.get("id"));
+  const existing = await prisma.purchaseOrder.findFirst({ where: { id, orgId: user.orgId } });
+  if (!existing) throw new Error("Purchase order not found");
+  const incoterm = String(formData.get("incoterm") || "FOB");
+  const paymentTerms = String(formData.get("paymentTerms") || "").trim();
+  const po = await prisma.purchaseOrder.update({ where: { id }, data: { incoterm, paymentTerms } });
+  await logActivity(po.styleId, user.id, "PO_UPDATED", `${po.poNumber} trade terms → ${incoterm}${paymentTerms ? `, ${paymentTerms}` : ""}`);
+  revalidatePath("/orders");
 }
 
 export async function addWipUpdateAction(formData: FormData) {

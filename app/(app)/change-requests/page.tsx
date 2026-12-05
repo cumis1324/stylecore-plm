@@ -5,10 +5,12 @@ import {
   createChangeRequestAction, reviewChangeRequestAction, markChangeRequestAppliedAction,
 } from "@/app/actions/change-requests";
 import {
-  fmtDate, CR_ENTITY_LABELS, CR_CHANGE_TYPE_LABELS, CR_STATUSES, STYLE_STATUSES, STYLE_STATUS_LABELS, money,
+  fmtDate, CR_STATUSES, STYLE_STATUSES, money,
 } from "@/lib/constants";
 import { Card, Field, PageHeader, StatusBadge, inputCls } from "@/components/ui";
 import { requirePermission, hasPermission } from "@/lib/permissions";
+import { t, statusLabel, typeLabel } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Change Requests" };
 export const dynamic = "force-dynamic";
@@ -21,6 +23,7 @@ export default async function ChangeRequestsPage({
 }: {
   searchParams: Promise<{ status?: string }>;
 }) {
+  const locale = await getLocale();
   const user = await requirePermission("CHANGE_REQUESTS", "VIEW");
   const { status = "" } = await searchParams;
   const [requests, styles, suppliers, materials, pos, users] = await Promise.all([
@@ -40,7 +43,7 @@ export default async function ChangeRequestsPage({
   return (
     <div>
       <PageHeader
-        title="Change Requests"
+        title={t(locale, "page.changeRequests.title")}
         subtitle={`${requests.length} request(s) — proposed changes to styles, suppliers, materials and purchase orders, with review and tracked application.`}
       />
       <p className="mb-6 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">{AUTO_APPLY_NOTE}</p>
@@ -79,7 +82,7 @@ export default async function ChangeRequestsPage({
               <input name="proposedValue" required placeholder="New status (CONCEPT…COMPLETED), new price, or new value" className={inputCls} />
             </Field>
             <p className="text-xs text-slate-400">
-              For a style status change use one of: {STYLE_STATUSES.map((s) => STYLE_STATUS_LABELS[s]).join(", ")} (enter the code, e.g. PRODUCTION).
+              For a style status change use one of: {STYLE_STATUSES.map((s) => statusLabel(locale, s)).join(", ")} (enter the code, e.g. PRODUCTION).
             </p>
             <Field label="Reason">
               <textarea name="reason" rows={2} className={inputCls} placeholder="Why is this change needed?" />
@@ -108,10 +111,10 @@ export default async function ChangeRequestsPage({
                     <div className="text-sm">
                       <span className="font-mono text-xs text-slate-400">#{cr.id}</span>{" "}
                       <span className="font-semibold text-slate-900">{cr.entityLabel}</span>{" "}
-                      <span className="text-slate-500">· {CR_ENTITY_LABELS[cr.entityType] ?? cr.entityType}</span>
+                      <span className="text-slate-500">· {typeLabel(locale, "crEntity", cr.entityType)}</span>
                     </div>
                     <div className="mt-0.5 text-sm text-slate-600">
-                      {CR_CHANGE_TYPE_LABELS[cr.changeType] ?? cr.changeType}
+                      {typeLabel(locale, "crChange", cr.changeType)}
                       {cr.field ? ` — ${cr.field}` : ""}:{" "}
                       <span className="text-slate-400 line-through">{cr.currentValue || "—"}</span> →{" "}
                       <span className="font-medium text-slate-900">

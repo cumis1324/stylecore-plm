@@ -1,10 +1,12 @@
 import type { Style } from "@prisma/client";
-import { BRANDS, CATEGORIES, SEASONS, STYLE_STATUSES, STYLE_STATUS_LABELS, toISODate } from "@/lib/constants";
+import { BRANDS, CATEGORIES, SEASONS, STYLE_STATUSES, toISODate } from "@/lib/constants";
+import { statusLabel } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 import { Field, inputCls } from "@/components/ui";
 
 const selectCls = inputCls;
 
-export default function StyleForm({
+export default async function StyleForm({
   action,
   style,
   submitLabel,
@@ -13,6 +15,7 @@ export default function StyleForm({
   style?: Style;
   submitLabel: string;
 }) {
+  const locale = await getLocale();
   return (
     <form action={action} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {style && <input type="hidden" name="id" value={style.id} />}
@@ -39,7 +42,7 @@ export default function StyleForm({
       </Field>
       <Field label="Lifecycle status">
         <select name="status" defaultValue={style?.status ?? "CONCEPT"} className={selectCls}>
-          {STYLE_STATUSES.map((s) => <option key={s} value={s}>{STYLE_STATUS_LABELS[s]}</option>)}
+          {STYLE_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(locale, s)}</option>)}
         </select>
       </Field>
       <Field label="Target retail price (USD)">

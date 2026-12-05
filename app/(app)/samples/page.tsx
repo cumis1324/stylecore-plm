@@ -3,11 +3,12 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { createSampleAction, updateSampleAction, deleteSampleAction } from "@/app/actions/samples";
 import {
-  fmtDate, isOverdue, toISODate, SAMPLE_STATUSES, SAMPLE_STATUS_LABELS, SAMPLE_TYPES, SAMPLE_TYPE_LABELS,
-} from "@/lib/constants";
+  fmtDate, isOverdue, toISODate, SAMPLE_STATUSES, SAMPLE_TYPES, } from "@/lib/constants";
 import { Card, Field, PageHeader, StatusBadge, inputCls } from "@/components/ui";
 import { requirePermission } from "@/lib/permissions";
 import Attachments from "@/components/Attachments";
+import { t, statusLabel, typeLabel } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "Samples" };
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function SamplesPage({
 }: {
   searchParams: Promise<{ status?: string }>;
 }) {
+  const locale = await getLocale();
   const user = await requirePermission("SAMPLES", "VIEW");
   const { status = "" } = await searchParams;
   const [samples, styles, suppliers] = await Promise.all([
@@ -43,7 +45,7 @@ export default async function SamplesPage({
 
   return (
     <div>
-      <PageHeader title="Sample Room" subtitle={`${samples.length} sample request(s) — proto, fit, PP and salesman samples across all styles.`} />
+      <PageHeader title={t(locale, "page.samples.title")} subtitle={t(locale, "page.samples.subtitle", { count: samples.length })} />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className="h-fit p-5">
@@ -56,7 +58,7 @@ export default async function SamplesPage({
             </Field>
             <Field label="Sample type">
               <select name="type" className={inputCls}>
-                {SAMPLE_TYPES.map((t) => <option key={t} value={t}>{SAMPLE_TYPE_LABELS[t]}</option>)}
+                {SAMPLE_TYPES.map((t) => <option key={t} value={t}>{typeLabel(locale, "sampleType", t)}</option>)}
               </select>
             </Field>
             <Field label="Supplier">
@@ -89,7 +91,7 @@ export default async function SamplesPage({
           <form method="get" className="mb-4 flex items-center gap-3">
             <select name="status" defaultValue={status} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
               <option value="">All statuses</option>
-              {SAMPLE_STATUSES.map((s) => <option key={s} value={s}>{SAMPLE_STATUS_LABELS[s]}</option>)}
+              {SAMPLE_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(locale, s)}</option>)}
             </select>
             <button type="submit" className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">Filter</button>
             {status && <Link href="/samples" className="text-sm text-slate-500 hover:text-slate-800">Clear</Link>}
@@ -120,7 +122,7 @@ export default async function SamplesPage({
                           <div className="text-xs text-slate-500">{s.style.name}</div>
                           {s.fittingComments && <div className="mt-1 max-w-56 text-xs italic text-slate-400">“{s.fittingComments}”</div>}
                         </td>
-                        <td className="px-5 py-3 text-slate-700">{SAMPLE_TYPE_LABELS[s.type] ?? s.type}</td>
+                        <td className="px-5 py-3 text-slate-700">{typeLabel(locale, "sampleType", s.type)}</td>
                         <td className="px-5 py-3 text-slate-600">{s.supplier?.name ?? "—"}</td>
                         <td className="px-5 py-3 text-slate-600">{s.size} · {s.quantity}</td>
                         <td className={`px-5 py-3 ${overdue ? "font-medium text-rose-600" : "text-slate-600"}`}>
@@ -136,7 +138,7 @@ export default async function SamplesPage({
                             <input type="hidden" name="dueDate" value={toISODate(s.dueDate)} />
                             <div className="flex items-center gap-2">
                               <select name="status" defaultValue={s.status} className={selectSm}>
-                                {SAMPLE_STATUSES.map((st) => <option key={st} value={st}>{SAMPLE_STATUS_LABELS[st]}</option>)}
+                                {SAMPLE_STATUSES.map((st) => <option key={st} value={st}>{statusLabel(locale, st)}</option>)}
                               </select>
                               <button type="submit" className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">Save</button>
                             </div>

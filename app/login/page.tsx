@@ -3,6 +3,9 @@ import Link from "next/link";
 import { loginAction } from "@/app/actions/auth";
 import { googleConfigured } from "@/lib/google";
 import { inputCls, labelCls } from "@/components/ui";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
+import LocaleSwitcher from "@/components/LocaleSwitcher";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -19,6 +22,7 @@ export default async function LoginPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   const { error } = await searchParams;
+  const locale = await getLocale();
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-900 px-4">
       <div className="w-full max-w-md">
@@ -28,11 +32,12 @@ export default async function LoginPage({
           </div>
           <h1 className="text-2xl font-semibold text-white">StyleCore PLM</h1>
           <p className="mt-1 text-sm text-slate-400">
-            Product Lifecycle Management for fashion &amp; garment teams
+            {t(locale, "auth.tagline")}
           </p>
+          <div className="mt-3 flex justify-center"><LocaleSwitcher locale={locale} dark /></div>
         </div>
         <div className="rounded-2xl bg-white p-6 shadow-xl">
-          <h2 className="mb-4 text-base font-semibold text-slate-900">Sign in to your workspace</h2>
+          <h2 className="mb-4 text-base font-semibold text-slate-900">{t(locale, "auth.signInTitle")}</h2>
           {error && (
             <div className="mb-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-inset ring-rose-200">
               {error}
@@ -40,24 +45,24 @@ export default async function LoginPage({
           )}
           <form action={loginAction} className="space-y-4">
             <label className="block">
-              <span className={labelCls}>Email</span>
+              <span className={labelCls}>{t(locale, "auth.email")}</span>
               <input name="email" type="email" required defaultValue="admin@stylecore.demo" className={inputCls} />
             </label>
             <label className="block">
-              <span className={labelCls}>Password</span>
+              <span className={labelCls}>{t(locale, "auth.password")}</span>
               <input name="password" type="password" required defaultValue="admin123" className={inputCls} />
             </label>
             <button
               type="submit"
               className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-500"
             >
-              Sign in
+              {t(locale, "auth.signIn")}
             </button>
           </form>
           {googleConfigured() && (
             <>
               <div className="my-4 flex items-center gap-3 text-xs text-slate-400">
-                <span className="h-px flex-1 bg-slate-200" /> or <span className="h-px flex-1 bg-slate-200" />
+                <span className="h-px flex-1 bg-slate-200" /> {t(locale, "auth.or")} <span className="h-px flex-1 bg-slate-200" />
               </div>
               <a
                 href="/api/auth/google"
@@ -77,7 +82,7 @@ export default async function LoginPage({
             </>
           )}
           <div className="mt-6 border-t border-slate-100 pt-4">
-            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-400">Demo accounts</p>
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-400">{t(locale, "auth.demoAccounts")}</p>
             <div className="space-y-1.5">
               {DEMO.map((d) => (
                 <div key={d.email} className="flex items-center justify-between text-xs text-slate-600">
@@ -101,7 +106,7 @@ export default async function LoginPage({
           <Link href="/pricing" className="hover:text-slate-200">See pricing &amp; plans</Link>
         </p>
         <p className="mt-2 text-center text-xs text-slate-500">
-          StyleCore PLM — Product Lifecycle Management for fashion and garment product development teams.
+          {t(locale, "pub.footerLine")}
         </p>
       </div>
     </div>

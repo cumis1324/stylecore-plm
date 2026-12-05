@@ -44,7 +44,7 @@ try {
   await page.locator('input[name="password"]').fill("admin123");
   await Promise.all([
     page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 15000 }).catch(() => null),
-    page.locator('button[type="submit"]').click(),
+    page.locator('form:has(input[name="password"]) button[type="submit"]').click(),
   ]);
   check("login redirects to dashboard", page.url() === `${BASE}/`, page.url());
   const dashText = await page.locator("body").innerText();

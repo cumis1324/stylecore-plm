@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, PageHeader } from "@/components/ui";
+import { t } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = { title: "User guide" };
 
@@ -59,11 +61,12 @@ const SECTIONS: { title: string; body: string; links?: { href: string; label: st
   },
 ];
 
-export default function GuidePage() {
+export default async function GuidePage() {
+  const locale = await getLocale();
   return (
     <div className="max-w-4xl">
       <PageHeader
-        title="User guide"
+        title={t(locale, "page.guide.title")}
         subtitle="The essentials of working in StyleCore PLM. The complete guide — every module, the API reference and deployment — is in the documentation."
         action={
           <a

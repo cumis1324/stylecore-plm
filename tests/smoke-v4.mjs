@@ -40,7 +40,7 @@ async function login(ctx, email, password) {
   await page.locator('input[name="password"]').fill(password);
   await Promise.all([
     page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 15000 }).catch(() => null),
-    page.locator('button[type="submit"]').click(),
+    page.locator('form:has(input[name="password"]) button[type="submit"]').click(),
   ]);
   await page.waitForTimeout(600);
   return page;
@@ -57,7 +57,7 @@ async function login(ctx, email, password) {
   await page.locator('input[name="password"]').fill("weakpass");
   await Promise.all([
     page.waitForURL(/\/register\?error=/, { timeout: 10000 }).catch(() => null),
-    page.locator('button[type="submit"]').click(),
+    page.locator('form:has(input[name="password"]) button[type="submit"]').click(),
   ]);
   const t = await page.locator("body").innerText();
   check("password policy rejects weak password on register", /Password must contain/i.test(t), page.url());
@@ -76,7 +76,7 @@ let demoStyleId = 1;
   await page.locator('input[name="password"]').fill("Isolation123");
   await Promise.all([
     page.waitForURL((u) => u.pathname === "/", { timeout: 15000 }).catch(() => null),
-    page.locator('button[type="submit"]').click(),
+    page.locator('form:has(input[name="password"]) button[type="submit"]').click(),
   ]);
   await page.waitForTimeout(800);
   const dash = await page.locator("body").innerText();
@@ -156,7 +156,7 @@ const admin = await login(adminCtx, "admin@stylecore.demo", "admin123");
     await page.locator('input[name="password"]').fill("WrongPass999");
     await Promise.all([
       page.waitForURL(/\/login\?error=/, { timeout: 10000 }).catch(() => null),
-      page.locator('button[type="submit"]').click(),
+      page.locator('form:has(input[name="password"]) button[type="submit"]').click(),
     ]);
     const t = await page.locator("body").innerText();
     if (/locked/i.test(t)) lockedMsg = true;
@@ -168,7 +168,7 @@ const admin = await login(adminCtx, "admin@stylecore.demo", "admin123");
   await page.locator('input[name="password"]').fill("LockTest123");
   await Promise.all([
     page.waitForURL(/\/login/, { timeout: 10000 }).catch(() => null),
-    page.locator('button[type="submit"]').click(),
+    page.locator('form:has(input[name="password"]) button[type="submit"]').click(),
   ]);
   await page.waitForTimeout(500);
   check("correct password refused while locked", page.url().includes("/login"), page.url());

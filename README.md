@@ -62,8 +62,13 @@
 - **Season Carryover** — roll a season forward from the line plan: styles are copied into the target season as Concepts with BOM and variants, ready for redevelopment.
 - **Change Requests (ECR)** — formal engineering change requests at `/change-requests` with a review workflow; style status and target-price changes apply automatically on approval, other changes are tracked and marked applied by the team.
 - **Installable PWA** — web app manifest + service worker with an offline fallback page; install StyleCore to your home screen.
+- **Bilingual UI (EN / ID)** — the full app chrome (sidebar, actions), landing and pricing pages, sign-in/registration, dashboard, module page titles and every status/type label are available in English and Bahasa Indonesia; switch instantly from the sidebar or the public header (cookie-persisted). Deep form-field labels remain English.
+- **Trade Documents** — every purchase order generates printable **Commercial Invoice**, **Packing List** and **Certificate of Origin (draft)** documents with seller/buyer letterheads, per-size lines (qty × unit price), auto-generated document numbers, and the PO's incoterm + payment terms (editable per PO).
+- **Generic ERP Connector** — `/settings/integrations`: point StyleCore at any HTTP endpoint, test the connection, and push styles and purchase orders as HMAC-signed JSON with the configured API key; every attempt is recorded in a sync log. A generic connector — not a vendor-certified SAP/Oracle/Dynamics integration.
 
-See [docs/CENTRIC-GAP-ANALYSIS.md](docs/CENTRIC-GAP-ANALYSIS.md) for a feature-by-feature comparison against Centric PLM, including what is deliberately out of scope.
+## What's included — and honest limits
+
+StyleCore covers the core PLM workflow end to end: product data, BOM, tech packs, samples, costing, sourcing, quality, orders, trade documents and supplier collaboration, with multi-tenancy, permissions, API/webhooks and a generic ERP connector. It deliberately does **not** attempt 3D design engines, generative-AI design tools, competitor market-intelligence scraping, certified vendor ERP connectors (SAP/Oracle/Dynamics), a licensed regulatory database, or native mobile apps (the PWA covers mobile access). See [docs/CENTRIC-GAP-ANALYSIS.md](docs/CENTRIC-GAP-ANALYSIS.md) for the feature-by-feature comparison against Centric PLM, including the exact scope of partially covered areas.
 
 ## Landing page & pricing
 
@@ -320,6 +325,10 @@ docker-compose.yml  App + PostgreSQL 16 stack
 | User administration (Settings) |
 |---|
 | ![Settings](docs/screenshots/settings.png) |
+
+| Commercial invoice (V7) | ERP integrations (V7) | Dashboard in Bahasa Indonesia (V7) |
+|---|---|---|
+| ![Commercial invoice](docs/screenshots/invoice.png) | ![ERP integrations](docs/screenshots/integrations.png) | ![Dashboard in Indonesian](docs/screenshots/dashboard-id.png) |
 
 | Global search | Change requests |
 |---|---|

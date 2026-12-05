@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
-import { createPoAction, updatePoStatusAction, addWipUpdateAction, deletePoAction } from "@/app/actions/orders";
-import { fmtDate, money, PO_STATUSES, PO_STATUS_LABELS, WIP_STAGES } from "@/lib/constants";
+import { createPoAction, updatePoStatusAction, updatePoTradeTermsAction, addWipUpdateAction, deletePoAction } from "@/app/actions/orders";
+import { fmtDate, money, PO_STATUSES, WIP_STAGES } from "@/lib/constants";
 import { breakdownPairs } from "@/lib/po";
+import { INCOTERMS } from "@/lib/tradedocs";
 import { Badge, Card, Field, PageHeader, StatusBadge, inputCls } from "@/components/ui";
 import { requirePermission } from "@/lib/permissions";
+import { t, statusLabel } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale-server";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Purchase Orders & WIP" };
@@ -13,6 +16,7 @@ export const metadata: Metadata = { title: "Purchase Orders & WIP" };
 const selectSm = "rounded-md border border-slate-300 px-2 py-1 text-xs";
 
 export default async function OrdersPage() {
+  const locale = await getLocale();
   const user = await requirePermission("ORDERS", "VIEW");
   const [pos, styles, suppliers] = await Promise.all([
     prisma.purchaseOrder.findMany({
@@ -29,8 +33,8 @@ export default async function OrdersPage() {
   return (
     <div>
       <PageHeader
-        title="Purchase Orders & WIP"
-        subtitle="Bulk production orders with per-size breakdowns and work-in-progress tracking per factory."
+        title={t(locale, "page.orders.title")}
+        subtitle={t(locale, "page.orders.subtitle")}
         action={
           <div className="flex gap-2">
             <Badge tone="blue">{totalUnits.toLocaleString()} units open</Badge>
@@ -62,6 +66,21 @@ export default async function OrdersPage() {
                     {" · "}Ex-factory {fmtDate(po.exFactoryDate)} · Ship {fmtDate(po.shipDate)}
                     {po.notes && <> · {po.notes}</>}
                   </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Trade docs:</span>
+                    <a href={`/orders/${po.id}/invoice`} className="rounded bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200 hover:bg-indigo-100">Commercial Invoice</a>
+                    <a href={`/orders/${po.id}/packing-list`} className="rounded bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200 hover:bg-indigo-100">Packing List</a>
+                    <a href={`/orders/${po.id}/certificate-of-origin`} className="rounded bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200 hover:bg-indigo-100">Certificate of Origin</a>
+                  </div>
+                  <form action={updatePoTradeTermsAction} className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <input type="hidden" name="id" value={po.id} />
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Terms:</span>
+                    <select name="incoterm" defaultValue={po.incoterm} className={selectSm}>
+                      {INCOTERMS.map((i) => <option key={i} value={i}>{i}</option>)}
+                    </select>
+                    <input name="paymentTerms" defaultValue={po.paymentTerms} placeholder="Payment terms, e.g. T/T 30 days" className="w-52 rounded-md border border-slate-300 px-2 py-1 text-xs" />
+                    <button type="submit" className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">Save terms</button>
+                  </form>
                   {po.sizeBreakdown && (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {breakdownPairs(po.sizeBreakdown).map(([size, qty]) => (
@@ -74,7 +93,7 @@ export default async function OrdersPage() {
                   <form action={updatePoStatusAction} className="flex items-center gap-1.5">
                     <input type="hidden" name="id" value={po.id} />
                     <select name="status" defaultValue={po.status} className={selectSm}>
-                      {PO_STATUSES.map((s) => <option key={s} value={s}>{PO_STATUS_LABELS[s]}</option>)}
+                      {PO_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(locale, s)}</option>)}
                     </select>
                     <button type="submit" className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200">Save</button>
                   </form>
@@ -143,13 +162,19 @@ export default async function OrdersPage() {
           <Field label="Quantity (if no breakdown)"><input name="quantity" type="number" min="0" defaultValue={0} className={inputCls} /></Field>
           <Field label="Status">
             <select name="status" className={inputCls}>
-              {PO_STATUSES.map((s) => <option key={s} value={s}>{PO_STATUS_LABELS[s]}</option>)}
+              {PO_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(locale, s)}</option>)}
             </select>
           </Field>
           <Field label="Ex-factory date"><input name="exFactoryDate" type="date" className={inputCls} /></Field>
           <Field label="Ship date"><input name="shipDate" type="date" className={inputCls} /></Field>
+          <Field label="Incoterm">
+            <select name="incoterm" className={inputCls}>
+              {INCOTERMS.map((i) => <option key={i} value={i}>{i}</option>)}
+            </select>
+          </Field>
+          <Field label="Payment terms"><input name="paymentTerms" placeholder="T/T 30 days after B/L" className={inputCls} /></Field>
           <div className="md:col-span-2">
-            <Field label="Notes"><input name="notes" placeholder="Incoterm, vessel, forwarder…" className={inputCls} /></Field>
+            <Field label="Notes"><input name="notes" placeholder="Vessel, forwarder…" className={inputCls} /></Field>
           </div>
           <div className="flex items-end">
             <button type="submit" className="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">+ Create PO</button>
