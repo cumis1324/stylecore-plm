@@ -46,6 +46,11 @@ export function StatusBadge({ status }: { status: string }) {
     CANCELLED: { tone: "red", label: "Cancelled" },
     PASS: { tone: "green", label: "Pass" },
     FAIL: { tone: "red", label: "Fail" },
+    DRAFT: { tone: "slate", label: "Draft" },
+    ORDERED: { tone: "blue", label: "Ordered" },
+    PARTIALLY_RECEIVED: { tone: "amber", label: "Partially Received" },
+    IN_PROOF: { tone: "violet", label: "In Proof" },
+    CHANGES_REQUESTED: { tone: "red", label: "Changes Requested" },
   };
   const m = map[status] ?? { tone: "slate", label: status };
   return <Badge tone={m.tone}>{m.label}</Badge>;

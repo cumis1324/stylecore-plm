@@ -6,6 +6,7 @@ import {
   fmtDate, isOverdue, toISODate, SAMPLE_STATUSES, SAMPLE_STATUS_LABELS, SAMPLE_TYPES, SAMPLE_TYPE_LABELS,
 } from "@/lib/constants";
 import { Card, Field, PageHeader, StatusBadge, inputCls } from "@/components/ui";
+import Attachments from "@/components/Attachments";
 
 export const metadata: Metadata = { title: "Samples" };
 export const dynamic = "force-dynamic";
@@ -27,6 +28,16 @@ export default async function SamplesPage({
     prisma.style.findMany({ orderBy: { styleNumber: "asc" } }),
     prisma.supplier.findMany({ orderBy: { name: "asc" } }),
   ]);
+  const sampleAttachments = await prisma.attachment.findMany({
+    where: { entityType: "SAMPLE", entityId: { in: samples.map((s) => s.id) } },
+    orderBy: { createdAt: "asc" },
+  });
+  const attachmentsBySample = new Map<number, typeof sampleAttachments>();
+  for (const a of sampleAttachments) {
+    const list = attachmentsBySample.get(a.entityId) ?? [];
+    list.push(a);
+    attachmentsBySample.set(a.entityId, list);
+  }
 
   return (
     <div>
@@ -93,6 +104,7 @@ export default async function SamplesPage({
                     <th className="px-5 py-3 font-medium">Size · Qty</th>
                     <th className="px-5 py-3 font-medium">Due</th>
                     <th className="px-5 py-3 font-medium">Workflow</th>
+                    <th className="px-5 py-3 font-medium">Photos & files</th>
                     <th className="px-5 py-3"></th>
                   </tr>
                 </thead>
@@ -135,6 +147,17 @@ export default async function SamplesPage({
                           </form>
                           <div className="mt-1.5"><StatusBadge status={s.status} /></div>
                         </td>
+                        <td className="px-5 py-3">
+                          <div className="w-64">
+                            <Attachments
+                              attachments={attachmentsBySample.get(s.id) ?? []}
+                              entityType="SAMPLE"
+                              entityId={s.id}
+                              returnTo="/samples"
+                              compact
+                            />
+                          </div>
+                        </td>
                         <td className="px-5 py-3 text-right">
                           <form action={deleteSampleAction}>
                             <input type="hidden" name="id" value={s.id} />
@@ -145,7 +168,7 @@ export default async function SamplesPage({
                     );
                   })}
                   {samples.length === 0 && (
-                    <tr><td colSpan={7} className="px-5 py-10 text-center text-slate-500">No samples in this view.</td></tr>
+                    <tr><td colSpan={8} className="px-5 py-10 text-center text-slate-500">No samples in this view.</td></tr>
                   )}
                 </tbody>
               </table>

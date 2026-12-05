@@ -3,22 +3,27 @@ import { logoutAction } from "@/app/actions/auth";
 
 const STAFF_NAV = [
   { href: "/", label: "Dashboard", icon: "▦" },
+  { href: "/inbox", label: "My Tasks / Inbox", icon: "✉" },
   { href: "/styles", label: "Styles", icon: "✂" },
-  { href: "/materials", label: "Material Library", icon: "▤" },
+  { href: "/boards", label: "Visual Boards", icon: "▤" },
+  { href: "/materials", label: "Material Library", icon: "▦" },
   { href: "/samples", label: "Samples", icon: "✎" },
-  { href: "/rfqs", label: "RFQs & Costing", icon: "✉" },
+  { href: "/rfqs", label: "RFQs & Costing", icon: "◈" },
   { href: "/quality", label: "Quality & Compliance", icon: "✓" },
   { href: "/orders", label: "Purchase Orders", icon: "▣" },
+  { href: "/material-orders", label: "Material Orders", icon: "▧" },
   { href: "/line-plan", label: "Line Plan", icon: "▥" },
   { href: "/suppliers", label: "Suppliers", icon: "⚑" },
   { href: "/calendar", label: "Critical Path", icon: "◷" },
+  { href: "/reports", label: "Reports", icon: "▨" },
+  { href: "/settings", label: "Settings", icon: "⚙" },
 ];
 
 const SUPPLIER_NAV = [
   { href: "/portal", label: "Vendor Portal", icon: "▦" },
 ];
 
-export default function Sidebar({ user }: { user: { name: string; email: string; role: string } }) {
+export default function Sidebar({ user, unreadCount = 0 }: { user: { name: string; email: string; role: string }; unreadCount?: number }) {
   const nav = user.role === "SUPPLIER" ? SUPPLIER_NAV : STAFF_NAV;
   return (
     <aside className="print:hidden fixed inset-y-0 left-0 z-20 flex w-60 flex-col bg-slate-900 text-slate-200">
@@ -39,7 +44,12 @@ export default function Sidebar({ user }: { user: { name: string; email: string;
             className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white"
           >
             <span className="w-4 text-center text-slate-400">{item.icon}</span>
-            {item.label}
+            <span className="flex-1">{item.label}</span>
+            {item.href === "/inbox" && unreadCount > 0 && (
+              <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                {unreadCount}
+              </span>
+            )}
           </Link>
         ))}
       </nav>

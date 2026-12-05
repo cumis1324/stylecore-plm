@@ -16,6 +16,7 @@ function MaterialFields({ suppliers, material }: {
   material?: {
     id: number; code: string; name: string; type: string; composition: string;
     color: string; unit: string; unitPrice: number; supplierId: number | null;
+    sustainabilityScore: number; certifications: string; carbonFactor: number;
   };
 }) {
   return (
@@ -52,6 +53,17 @@ function MaterialFields({ suppliers, material }: {
           <option value="">— None —</option>
           {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Eco score (0–100)">
+          <input name="sustainabilityScore" type="number" step="1" min="0" max="100" defaultValue={material?.sustainabilityScore ?? 0} className={inputCls} />
+        </Field>
+        <Field label="Carbon (kg CO2e / unit)">
+          <input name="carbonFactor" type="number" step="0.01" min="0" defaultValue={material?.carbonFactor ?? 0} className={inputCls} />
+        </Field>
+      </div>
+      <Field label="Certifications">
+        <input name="certifications" defaultValue={material?.certifications ?? ""} placeholder="e.g. GOTS, GRS, OEKO-TEX" className={inputCls} />
       </Field>
     </>
   );
@@ -160,6 +172,7 @@ export default async function MaterialsPage({
                     <th className="px-5 py-3 font-medium">Type</th>
                     <th className="px-5 py-3 font-medium">Color</th>
                     <th className="px-5 py-3 font-medium">Supplier</th>
+                    <th className="px-5 py-3 font-medium">Eco</th>
                     <th className="px-5 py-3 text-right font-medium">Price</th>
                     <th className="px-5 py-3 text-right font-medium">Used in</th>
                     <th className="px-5 py-3"></th>
@@ -179,6 +192,14 @@ export default async function MaterialsPage({
                         {m.color || "—"}
                       </td>
                       <td className="px-5 py-3 text-slate-600">{m.supplier?.name ?? "—"}</td>
+                      <td className="px-5 py-3">
+                        <Badge tone={m.sustainabilityScore >= 75 ? "green" : m.sustainabilityScore >= 50 ? "amber" : "slate"}>
+                          {m.sustainabilityScore.toFixed(0)} / 100
+                        </Badge>
+                        <div className="mt-0.5 text-[11px] text-slate-400">
+                          {m.carbonFactor} kg CO2e/{m.unit}{m.certifications ? ` · ${m.certifications}` : ""}
+                        </div>
+                      </td>
                       <td className="px-5 py-3 text-right font-medium">{money(m.unitPrice)}<span className="text-slate-400">/{m.unit}</span></td>
                       <td className="px-5 py-3 text-right text-slate-600">{m._count.bomLines} BOM(s)</td>
                       <td className="px-5 py-3 text-right">
@@ -187,7 +208,7 @@ export default async function MaterialsPage({
                     </tr>
                   ))}
                   {materials.length === 0 && (
-                    <tr><td colSpan={7} className="px-5 py-10 text-center text-slate-500">No materials match the filters.</td></tr>
+                    <tr><td colSpan={8} className="px-5 py-10 text-center text-slate-500">No materials match the filters.</td></tr>
                   )}
                 </tbody>
               </table>

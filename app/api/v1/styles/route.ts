@@ -1,0 +1,63 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { checkApiKey, pagination, pageMeta } from "@/lib/api";
+import { styleJson } from "@/lib/apiv1";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  if (!checkApiKey(request)) return NextResponse.json({ error: "Invalid or missing API key" }, { status: 401 });
+  const url = new URL(request.url);
+  const { limit, offset } = pagination(url);
+  const status = url.searchParams.get("status") || undefined;
+  const [total, styles] = await Promise.all([
+    prisma.style.count({ where: status ? { status } : {} }),
+    prisma.style.findMany({
+      where: status ? { status } : {},
+      include: { bomLines: true },
+      orderBy: { styleNumber: "asc" },
+      take: limit,
+      skip: offset,
+    }),
+  ]);
+  return NextResponse.json({ data: styles.map(styleJson), meta: pageMeta(total, limit, offset) });
+}
+
+export async function POST(request: Request) {
+  if (!checkApiKey(request)) return NextResponse.json({ error: "Invalid or missing API key" }, { status: 401 });
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+  const styleNumber = String(body.styleNumber || "").trim();
+  const name = String(body.name || "").trim();
+  if (!styleNumber || !name) {
+    return NextResponse.json({ error: "styleNumber and name are required" }, { status: 422 });
+  }
+  const exists = await prisma.style.findUnique({ where: { styleNumber } });
+  if (exists) return NextResponse.json({ error: `Style ${styleNumber} already exists` }, { status: 409 });
+  const num = (v: unknown) => {
+    const n = typeof v === "number" ? v : parseFloat(String(v ?? ""));
+    return Number.isFinite(n) ? n : 0;
+  };
+  const style = await prisma.style.create({
+    data: {
+      styleNumber,
+      name,
+      brand: String(body.brand || "ATELIER NOIR"),
+      season: String(body.season || "SS26"),
+      category: String(body.category || "Dresses"),
+      status: String(body.status || "CONCEPT"),
+      description: String(body.description || ""),
+      targetPrice: num(body.targetPrice),
+      laborCost: num(body.laborCost),
+      overheadCost: num(body.overheadCost),
+      targetDate: body.targetDate ? new Date(String(body.targetDate)) : null,
+    },
+    include: { bomLines: true },
+  });
+  await prisma.techPack.create({ data: { styleId: style.id } });
+  return NextResponse.json({ data: styleJson(style) }, { status: 201 });
+}

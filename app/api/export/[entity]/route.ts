@@ -37,8 +37,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ enti
     const materials = await prisma.material.findMany({ include: { supplier: true }, orderBy: { code: "asc" } });
     return download(
       toCsv(
-        ["code", "name", "type", "composition", "color", "unit", "unitPrice", "supplier", "supplierId"],
-        materials.map((m) => [m.code, m.name, m.type, m.composition, m.color, m.unit, m.unitPrice, m.supplier?.name ?? "", m.supplierId ?? ""])
+        ["code", "name", "type", "composition", "color", "unit", "unitPrice", "supplier", "supplierId", "sustainabilityScore", "certifications", "carbonFactor"],
+        materials.map((m) => [m.code, m.name, m.type, m.composition, m.color, m.unit, m.unitPrice, m.supplier?.name ?? "", m.supplierId ?? "", m.sustainabilityScore, m.certifications, m.carbonFactor])
       ),
       "materials.csv"
     );

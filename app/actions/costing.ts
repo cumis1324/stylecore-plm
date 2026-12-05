@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { logActivity, scenarioLanded, bomTotal } from "@/lib/activity";
+import { notifyRoles } from "@/lib/notify";
 
 function num(v: FormDataEntryValue | null, fallback = 0): number {
   const n = parseFloat(String(v ?? ""));
@@ -81,6 +82,9 @@ export async function addQuoteAction(formData: FormData) {
   if (user.role === "SUPPLIER" && user.supplierId !== supplierId) {
     throw new Error("Suppliers can only submit quotes for their own company");
   }
+  const alreadyQuoted = await prisma.rfqQuote.findUnique({
+    where: { rfqId_supplierId: { rfqId, supplierId } },
+  });
   const quote = await prisma.rfqQuote.upsert({
     where: { rfqId_supplierId: { rfqId, supplierId } },
     create: {
@@ -105,6 +109,19 @@ export async function addQuoteAction(formData: FormData) {
   }
   if (rfq) {
     await logActivity(rfq.styleId, user.id, "RFQ_QUOTE", `Quote received on ${rfq.code}: ${quote.unitPrice}/pc`);
+    if (!alreadyQuoted) {
+      const supplier = await prisma.supplier.findUnique({ where: { id: supplierId } });
+      await notifyRoles(
+        ["ADMIN", "MERCHANDISER"],
+        {
+          type: "RFQ_QUOTE",
+          title: `New quote on ${rfq.code}`,
+          body: `${supplier?.name ?? "A supplier"} quoted ${quote.unitPrice}/pc (MOQ ${quote.moq}, lead ${quote.leadTimeDays}d) — ${rfq.title}`,
+          link: `/rfqs/${rfqId}`,
+        },
+        user.id
+      );
+    }
   }
   revalidatePath(`/rfqs/${rfqId}`);
   revalidatePath("/rfqs");

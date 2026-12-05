@@ -44,3 +44,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# user uploads (style/sample photos & attachments)
+/public/uploads/*
+!/public/uploads/.gitkeep

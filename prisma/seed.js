@@ -10,6 +10,16 @@ const d = (offsetDays) => new Date(now + offsetDays * DAY);
 
 async function main() {
   // wipe in dependency order (safe to re-run)
+  await prisma.attachment.deleteMany();
+  await prisma.notification.deleteMany();
+  await prisma.boardItem.deleteMany();
+  await prisma.board.deleteMany();
+  await prisma.packagingProof.deleteMany();
+  await prisma.packagingItem.deleteMany();
+  await prisma.materialOrder.deleteMany();
+  await prisma.currencyRate.deleteMany();
+  await prisma.userPreference.deleteMany();
+  await prisma.workflowTemplate.deleteMany();
   await prisma.activity.deleteMany();
   await prisma.comment.deleteMany();
   await prisma.measurement.deleteMany();
@@ -97,9 +107,25 @@ async function main() {
     { code: "PKG-4001", name: "Recycled Polybag with Warning Print", type: "Packaging", composition: "100% Recycled LDPE", color: "Clear", unit: "pcs", unitPrice: 0.09, supplierId: supJakarta.id },
     { code: "TRM-2004", name: "Metal Snap Button 15mm Antique Brass", type: "Trim", composition: "Brass", color: "Antique Brass", unit: "pcs", unitPrice: 0.22, supplierId: supShenzhen.id },
   ];
+  const sustainabilityByCode = {
+    "FAB-1001": { sustainabilityScore: 62, certifications: "OEKO-TEX Standard 100", carbonFactor: 8.4 },
+    "FAB-1002": { sustainabilityScore: 88, certifications: "GOTS", carbonFactor: 2.1 },
+    "FAB-1003": { sustainabilityScore: 74, certifications: "RWS", carbonFactor: 5.6 },
+    "FAB-1004": { sustainabilityScore: 55, certifications: "", carbonFactor: 3.9 },
+    "FAB-1005": { sustainabilityScore: 92, certifications: "GRS", carbonFactor: 1.8 },
+    "FAB-1006": { sustainabilityScore: 68, certifications: "RWS", carbonFactor: 6.2 },
+    "FAB-1007": { sustainabilityScore: 71, certifications: "", carbonFactor: 2.4 },
+    "FAB-1008": { sustainabilityScore: 78, certifications: "", carbonFactor: 3.1 },
+    "TRM-2001": { sustainabilityScore: 85, certifications: "Natural shell, FSC buttons program", carbonFactor: 0.05 },
+    "TRM-2002": { sustainabilityScore: 40, certifications: "", carbonFactor: 0.08 },
+    "TRM-2003": { sustainabilityScore: 35, certifications: "", carbonFactor: 0.12 },
+    "LBL-3001": { sustainabilityScore: 80, certifications: "GRS", carbonFactor: 0.01 },
+    "PKG-4001": { sustainabilityScore: 90, certifications: "GRS", carbonFactor: 0.02 },
+    "TRM-2004": { sustainabilityScore: 45, certifications: "", carbonFactor: 0.06 },
+  };
   const materials = {};
   for (const m of materialsData) {
-    materials[m.code] = await prisma.material.create({ data: m });
+    materials[m.code] = await prisma.material.create({ data: { ...m, ...(sustainabilityByCode[m.code] ?? {}) } });
   }
 
   const stylesData = [
@@ -427,6 +453,125 @@ async function main() {
     },
   });
 
+  /* ================= V3 data ================= */
+
+  // --- FX rates (units per 1 USD) ---
+  const fxRates = [
+    ["EUR", "Euro", 0.92],
+    ["GBP", "British Pound", 0.79],
+    ["CNY", "Chinese Yuan", 7.24],
+    ["IDR", "Indonesian Rupiah", 16250],
+  ];
+  for (const [code, name, rate] of fxRates) {
+    await prisma.currencyRate.create({ data: { code, name, rate } });
+  }
+
+  // --- Workflow templates (one per approval entity type) ---
+  const templates = {
+    STYLE: [["Design review", "DESIGNER"], ["Costing check", "MERCHANDISER"], ["Final sign-off", "ADMIN"]],
+    TECHPACK: [["Designer check", "DESIGNER"], ["Merchandiser check", "MERCHANDISER"]],
+    SAMPLE: [["Fit review", "DESIGNER"], ["Final approval", "MERCHANDISER"]],
+    COSTSCENARIO: [["Costing review", "MERCHANDISER"], ["Margin check", "ADMIN"]],
+  };
+  for (const [entityType, steps] of Object.entries(templates)) {
+    await prisma.workflowTemplate.create({
+      data: { entityType, steps: JSON.stringify(steps.map(([name, approverRole]) => ({ name, approverRole }))) },
+    });
+  }
+
+  // --- Packaging & artwork proofs on two styles ---
+  const pkgSets = [
+    ["AN-2601", [
+      ["MAIN_LABEL", "Woven Main Label — ATELIER NOIR", "45×15mm damask weave, black ground, ivory logo", [
+        [1, "APPROVED", "[Seed] Printer proof checked against brand book — logo weave density OK.\n[Seed] Approved for bulk by Lena Vogt."],
+      ]],
+      ["HANGTAG", "Hangtag — ATELIER NOIR SS26", "350gsm recycled board, matte lamination, cotton string", [
+        [1, "CHANGES_REQUESTED", "[Seed] Barcode overlaps the season text — move barcode 4mm down and resubmit."],
+        [2, "IN_PROOF", "[Seed] Barcode repositioned; awaiting print proof scan from supplier."],
+      ]],
+    ]],
+    ["SB-2603", [
+      ["POLYBAG", "Recycled Polybag with Warning Print", "LDPE 100% recycled, suffocation warning in EN/FR/DE", [
+        [1, "IN_PROOF", "[Seed] Warning print artwork sent to PT Garment Indo Prima for proofing."],
+      ]],
+      ["CARE_LABEL", "Care Label — STUDIO BASICS", "Satin print label, wash symbols per ISO 3758", [
+        [1, "APPROVED", "[Seed] Symbols verified against care instructions in tech pack."],
+      ]],
+    ]],
+  ];
+  for (const [styleNo, items] of pkgSets) {
+    for (const [type, name, spec, proofs] of items) {
+      const item = await prisma.packagingItem.create({
+        data: { styleId: styles[styleNo].id, type, name, spec },
+      });
+      for (const [version, status, comments] of proofs) {
+        await prisma.packagingProof.create({
+          data: { itemId: item.id, version, status, comments, createdById: designer.id },
+        });
+      }
+    }
+  }
+
+  // --- Material purchase orders ---
+  const materialOrdersData = [
+    ["MPO-0001", "FAB-1001", supJakarta.id, 500, 500, "RECEIVED", -40, -25, "Silk crepe for AN-2601 bulk — lot S-221 shade approved."],
+    ["MPO-0002", "FAB-1004", supIstanbul.id, 800, 0, "ORDERED", -3, 30, "Denim booking for NL-2605 — pending fit revision before cutting at factory."],
+    ["MPO-0003", "FAB-1003", supDhaka.id, 300, 120, "PARTIALLY_RECEIVED", -14, 10, "Merino jersey — first 120m air-freighted for proto, balance by sea."],
+    ["MPO-0004", "TRM-2002", supShenzhen.id, 5000, 0, "DRAFT", 0, 21, "Zipper replenishment across AW26 styles — draft, confirm quantities."],
+  ];
+  for (const [poNumber, code, supplierId, qty, received, status, orderOff, expOff, notes] of materialOrdersData) {
+    const mat = materials[code];
+    await prisma.materialOrder.create({
+      data: {
+        poNumber, materialId: mat.id, supplierId, quantity: qty, receivedQty: received,
+        unit: mat.unit, unitPrice: mat.unitPrice, orderDate: d(orderOff), expectedDate: d(expOff),
+        status, notes,
+      },
+    });
+  }
+
+  // --- Starter notifications for the admin inbox ---
+  await prisma.notification.createMany({
+    data: [
+      {
+        userId: admin.id, type: "RFQ_QUOTE", read: false,
+        title: "New quote on RFQ-0001",
+        body: "Dhaka Knit Composite Ltd quoted 84.75/pc (MOQ 1000, lead 75d) — AW26 blazer bulk costing — 3 factories",
+        link: "/rfqs/1",
+      },
+      {
+        userId: admin.id, type: "APPROVAL_REQUESTED", read: false,
+        title: "Approval requested: Costing approval — AN-2602 round 2",
+        body: "COSTSCENARIO — AN-2602 Jakarta FOB scenario",
+        link: `/styles/${styles["AN-2602"].id}`,
+      },
+      {
+        userId: admin.id, type: "SAMPLE_STATUS", read: true,
+        title: "Sample FIT → RECEIVED",
+        body: "AN-2601 — Bias-Cut Silk Slip Dress",
+        link: "/samples",
+      },
+      {
+        userId: merch.id, type: "APPROVAL_REQUESTED", read: false,
+        title: "Approval requested: Tech pack release for PP sample",
+        body: "TECHPACK — AN-2601 Tech Pack v1",
+        link: `/styles/${styles["AN-2601"].id}`,
+      },
+    ],
+  });
+
+  // --- Visual board with every style placed ---
+  const board = await prisma.board.create({
+    data: { name: "AW26 / SS26 Range Review", season: "", brand: "" },
+  });
+  const byStatus = {};
+  for (const s of Object.values(styles)) {
+    byStatus[s.status] = byStatus[s.status] ?? 0;
+    await prisma.boardItem.create({
+      data: { boardId: board.id, styleId: s.id, position: byStatus[s.status]++ },
+    });
+  }
+
   console.log("Seed complete:");
   console.log(" users:", await prisma.user.count());
   console.log(" suppliers:", await prisma.supplier.count());
@@ -443,6 +588,13 @@ async function main() {
   console.log(" purchaseOrders:", await prisma.purchaseOrder.count(), "wip:", await prisma.wipUpdate.count());
   console.log(" linePlans:", await prisma.linePlan.count());
   console.log(" versionHistory:", await prisma.versionHistory.count());
+  console.log(" attachments:", await prisma.attachment.count());
+  console.log(" notifications:", await prisma.notification.count());
+  console.log(" boards:", await prisma.board.count(), "boardItems:", await prisma.boardItem.count());
+  console.log(" materialOrders:", await prisma.materialOrder.count());
+  console.log(" packagingItems:", await prisma.packagingItem.count(), "proofs:", await prisma.packagingProof.count());
+  console.log(" currencyRates:", await prisma.currencyRate.count());
+  console.log(" workflowTemplates:", await prisma.workflowTemplate.count());
 }
 
 main()

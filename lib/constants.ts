@@ -111,6 +111,40 @@ export const MILESTONE_STATUS_LABELS: Record<string, string> = {
   DONE: "Done",
 };
 
+export const PACKAGING_TYPES = ["MAIN_LABEL", "HANGTAG", "POLYBAG", "CARTON", "CARE_LABEL", "OTHER"] as const;
+export const PACKAGING_TYPE_LABELS: Record<string, string> = {
+  MAIN_LABEL: "Main Label",
+  HANGTAG: "Hangtag",
+  POLYBAG: "Polybag",
+  CARTON: "Carton",
+  CARE_LABEL: "Care Label",
+  OTHER: "Other",
+};
+export const PROOF_STATUSES = ["DRAFT", "IN_PROOF", "APPROVED", "CHANGES_REQUESTED"] as const;
+export const PROOF_STATUS_LABELS: Record<string, string> = {
+  DRAFT: "Draft",
+  IN_PROOF: "In Proof",
+  APPROVED: "Approved",
+  CHANGES_REQUESTED: "Changes Requested",
+};
+
+export const MATERIAL_ORDER_STATUSES = ["DRAFT", "ORDERED", "PARTIALLY_RECEIVED", "RECEIVED", "CANCELLED"] as const;
+export const MATERIAL_ORDER_STATUS_LABELS: Record<string, string> = {
+  DRAFT: "Draft",
+  ORDERED: "Ordered",
+  PARTIALLY_RECEIVED: "Partially Received",
+  RECEIVED: "Received",
+  CANCELLED: "Cancelled",
+};
+
+export const CURRENCIES = [
+  { code: "USD", name: "US Dollar", symbol: "$" },
+  { code: "EUR", name: "Euro", symbol: "€" },
+  { code: "GBP", name: "British Pound", symbol: "£" },
+  { code: "CNY", name: "Chinese Yuan", symbol: "¥" },
+  { code: "IDR", name: "Indonesian Rupiah", symbol: "Rp" },
+] as const;
+
 export function money(n: number): string {
   return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 }

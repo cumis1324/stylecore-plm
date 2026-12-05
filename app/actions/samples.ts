@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
+import { notifyRoles } from "@/lib/notify";
 
 export async function createSampleAction(formData: FormData) {
   const user = await requireUser();
@@ -52,6 +53,17 @@ export async function updateSampleAction(formData: FormData) {
   });
   if (existing.status !== newStatus) {
     await logActivity(existing.styleId, user.id, "SAMPLE_UPDATED", `${existing.type} sample status ${existing.status} → ${newStatus}`);
+    const style = await prisma.style.findUnique({ where: { id: existing.styleId } });
+    await notifyRoles(
+      ["ADMIN", "MERCHANDISER"],
+      {
+        type: "SAMPLE_STATUS",
+        title: `Sample ${existing.type} → ${newStatus}`,
+        body: style ? `${style.styleNumber} — ${style.name}` : `Style #${existing.styleId}`,
+        link: "/samples",
+      },
+      user.id
+    );
   }
   revalidatePath("/samples");
   revalidatePath(`/styles/${existing.styleId}`);

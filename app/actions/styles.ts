@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
+import { duplicateStyle } from "@/lib/duplicate";
 
 function parseDate(v: FormDataEntryValue | null): Date | null {
   const s = String(v || "").trim();
@@ -72,6 +73,40 @@ export async function deleteStyleAction(formData: FormData) {
   await prisma.style.delete({ where: { id } });
   revalidatePath("/styles");
   redirect("/styles");
+}
+
+/** Bulk operations from the styles list: status change, archive, unarchive, delete. */
+export async function bulkStylesAction(formData: FormData) {
+  const user = await requireUser();
+  const ids = formData.getAll("ids").map((v) => Number(v)).filter((n) => Number.isFinite(n) && n > 0);
+  const op = String(formData.get("bulkOp") || "");
+  if (ids.length === 0 || !op) redirect("/styles");
+  if (op.startsWith("STATUS:")) {
+    const status = op.slice("STATUS:".length);
+    await prisma.style.updateMany({ where: { id: { in: ids } }, data: { status } });
+    for (const id of ids) {
+      await logActivity(id, user.id, "STATUS_CHANGED", `Bulk status change → ${status}`);
+    }
+  } else if (op === "ARCHIVE") {
+    await prisma.style.updateMany({ where: { id: { in: ids } }, data: { archived: true } });
+  } else if (op === "UNARCHIVE") {
+    await prisma.style.updateMany({ where: { id: { in: ids } }, data: { archived: false } });
+  } else if (op === "DELETE") {
+    await prisma.style.deleteMany({ where: { id: { in: ids } } });
+  }
+  revalidatePath("/styles");
+  revalidatePath("/");
+  redirect("/styles");
+}
+
+/** Deep-copy a style ("duplicate" / create-from-template). See lib/duplicate.ts. */
+export async function duplicateStyleAction(formData: FormData) {
+  const user = await requireUser();
+  const id = Number(formData.get("id"));
+  const copy = await duplicateStyle(id, user.id);
+  if (!copy) throw new Error("Style not found");
+  revalidatePath("/styles");
+  redirect(`/styles/${copy.id}`);
 }
 
 /** Bump the BOM version of a style and store a JSON snapshot of its lines. */

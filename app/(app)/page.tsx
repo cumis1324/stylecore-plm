@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { fmtDate, isOverdue, money, STYLE_STATUSES, STYLE_STATUS_LABELS } from "@/lib/constants";
 import { bomTotal } from "@/lib/activity";
+import { parsePrefs } from "@/lib/prefs";
+import { saveDashboardPrefsAction } from "@/app/actions/settings";
 import { Card, PageHeader, StatusBadge } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -19,9 +21,19 @@ function Kpi({ label, value, sub, accent }: { label: string; value: string; sub:
   );
 }
 
+const WIDGET_OPTIONS = [
+  { key: "kpi", label: "KPI cards" },
+  { key: "lifecycle", label: "Lifecycle & cost charts" },
+  { key: "milestones", label: "Milestone panels" },
+  { key: "recent", label: "Recently updated styles" },
+  { key: "activity", label: "Latest activity" },
+] as const;
+
 export default async function DashboardPage() {
   const user = await getCurrentUser();
   const now = new Date();
+  const prefRecord = user ? await prisma.userPreference.findUnique({ where: { userId: user.id } }) : null;
+  const prefs = parsePrefs(prefRecord?.data);
 
   const [styles, samplesPending, milestones, recentStyles, recentActivity, overdueList] = await Promise.all([
     prisma.style.findMany({ include: { bomLines: true } }),
@@ -56,14 +68,39 @@ export default async function DashboardPage() {
         subtitle="Season overview across all brands — live from the StyleCore PLM database."
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi label="Active styles" value={String(activeStyles)} sub={`${styles.length} total styles in system`} accent="text-indigo-600" />
-        <Kpi label="Samples pending" value={String(samplesPending)} sub="Requested, in production, shipped or received" accent="text-violet-600" />
-        <Kpi label="Overdue milestones" value={String(overdueCount)} sub="Critical-path tasks past their due date" accent="text-rose-600" />
-        <Kpi label="Total unit cost (all styles)" value={money(totalCost)} sub="BOM + labor + overhead rollup" accent="text-emerald-600" />
-      </div>
+      <details className="mb-5 rounded-xl border border-slate-200 bg-white shadow-sm">
+        <summary className="cursor-pointer px-5 py-3 text-sm font-medium text-slate-700">Customize dashboard widgets</summary>
+        <form action={saveDashboardPrefsAction} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 px-5 py-4">
+          {WIDGET_OPTIONS.map((w) => (
+            <label key={w.key} className="flex items-center gap-1.5 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                name={`pref_${w.key}`}
+                defaultChecked={prefs[w.key]}
+                className="h-4 w-4 rounded border-slate-300 accent-indigo-600"
+              />
+              {w.label}
+            </label>
+          ))}
+          <button type="submit" className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+            Save layout
+          </button>
+          <span className="text-xs text-slate-400">Saved per user — your dashboard, your layout.</span>
+        </form>
+      </details>
 
+      {prefs.kpi && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Kpi label="Active styles" value={String(activeStyles)} sub={`${styles.length} total styles in system`} accent="text-indigo-600" />
+          <Kpi label="Samples pending" value={String(samplesPending)} sub="Requested, in production, shipped or received" accent="text-violet-600" />
+          <Kpi label="Overdue milestones" value={String(overdueCount)} sub="Critical-path tasks past their due date" accent="text-rose-600" />
+          <Kpi label="Total unit cost (all styles)" value={money(totalCost)} sub="BOM + labor + overhead rollup" accent="text-emerald-600" />
+        </div>
+      )}
+
+      {(prefs.lifecycle || prefs.milestones) && (
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
+        {prefs.lifecycle && (
         <Card className="p-5">
           <h2 className="mb-4 text-sm font-semibold text-slate-900">Styles by lifecycle stage</h2>
           <div className="space-y-3">
@@ -96,7 +133,9 @@ export default async function DashboardPage() {
               })}
           </div>
         </Card>
+        )}
 
+        {prefs.milestones && (
         <Card className="p-5">
           <h2 className="mb-3 text-sm font-semibold text-slate-900">Overdue milestones</h2>
           {overdueList.length === 0 ? (
@@ -135,9 +174,13 @@ export default async function DashboardPage() {
             ))}
           </ul>
         </Card>
+        )}
       </div>
+      )}
 
+      {(prefs.recent || prefs.activity) && (
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
+        {prefs.recent && (
         <Card>
           <h2 className="border-b border-slate-100 px-5 py-4 text-sm font-semibold text-slate-900">Recently updated styles</h2>
           <ul className="divide-y divide-slate-100">
@@ -156,7 +199,9 @@ export default async function DashboardPage() {
             ))}
           </ul>
         </Card>
+        )}
 
+        {prefs.activity && (
         <Card>
           <h2 className="border-b border-slate-100 px-5 py-4 text-sm font-semibold text-slate-900">Latest activity</h2>
           <ul className="divide-y divide-slate-100">
@@ -175,7 +220,9 @@ export default async function DashboardPage() {
             ))}
           </ul>
         </Card>
+        )}
       </div>
+      )}
     </div>
   );
 }

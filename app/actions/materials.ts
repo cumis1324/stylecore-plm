@@ -15,6 +15,9 @@ function data(formData: FormData) {
     color: String(formData.get("color") || "").trim(),
     unit: String(formData.get("unit") || "m"),
     unitPrice: parseFloat(String(formData.get("unitPrice") || "0")) || 0,
+    sustainabilityScore: Math.min(100, Math.max(0, parseFloat(String(formData.get("sustainabilityScore") || "0")) || 0)),
+    certifications: String(formData.get("certifications") || "").trim(),
+    carbonFactor: parseFloat(String(formData.get("carbonFactor") || "0")) || 0,
     supplierId: supplierId ? Number(supplierId) : null,
   };
 }
