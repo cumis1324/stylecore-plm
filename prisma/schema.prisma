@@ -1,0 +1,160 @@
+// StyleCore PLM — Prisma schema (SQLite for zero-config local setup)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String
+  role      String // ADMIN | MERCHANDISER | DESIGNER | SUPPLIER
+  createdAt DateTime @default(now())
+
+  comments   Comment[]
+  activities Activity[]
+}
+
+model Supplier {
+  id           Int      @id @default(autoincrement())
+  name         String
+  country      String
+  contactName  String
+  contactEmail String
+  phone        String   @default("")
+  rating       Float    @default(3)
+  notes        String   @default("")
+  createdAt    DateTime @default(now())
+
+  materials Material[]
+  samples   Sample[]
+}
+
+model Material {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique
+  name        String
+  type        String // Fabric | Trim | Packaging | Label
+  composition String   @default("")
+  color       String   @default("")
+  unit        String   @default("m") // m | kg | pcs | set
+  unitPrice   Float    @default(0)
+  supplierId  Int?
+  supplier    Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  bomLines BomLine[]
+}
+
+model Style {
+  id            Int      @id @default(autoincrement())
+  styleNumber   String   @unique
+  name          String
+  brand         String
+  season        String // e.g. SS26, AW26
+  category      String // Dresses | Outerwear | Knitwear | Denim | Activewear | Tailoring
+  status        String   @default("CONCEPT") // CONCEPT DEVELOPMENT SAMPLE COSTING PRODUCTION COMPLETED
+  description   String   @default("")
+  targetPrice   Float    @default(0)
+  laborCost     Float    @default(0)
+  overheadCost  Float    @default(0)
+  targetDate    DateTime?
+  actualDate    DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  bomLines   BomLine[]
+  samples    Sample[]
+  milestones Milestone[]
+  comments   Comment[]
+  activities Activity[]
+  techPack   TechPack?
+}
+
+model BomLine {
+  id        Int      @id @default(autoincrement())
+  styleId   Int
+  style     Style    @relation(fields: [styleId], references: [id], onDelete: Cascade)
+  materialId Int
+  material  Material @relation(fields: [materialId], references: [id])
+  placement String   @default("") // e.g. Shell, Lining, Pocketing
+  quantity  Float    @default(1)
+  unit      String   @default("m")
+  unitPrice Float    @default(0) // snapshot of material price at time of adding
+  notes     String   @default("")
+  createdAt DateTime @default(now())
+}
+
+model TechPack {
+  id           Int    @id @default(autoincrement())
+  styleId      Int    @unique
+  style        Style  @relation(fields: [styleId], references: [id], onDelete: Cascade)
+  construction String @default("")
+  careInstructions String @default("")
+  measurements Measurement[]
+}
+
+model Measurement {
+  id         Int      @id @default(autoincrement())
+  techPackId Int
+  techPack   TechPack @relation(fields: [techPackId], references: [id], onDelete: Cascade)
+  point      String // e.g. Chest, Waist, Length
+  sizeS      String   @default("")
+  sizeM      String   @default("")
+  sizeL      String   @default("")
+  tolerance  String   @default("±0.5")
+}
+
+model Sample {
+  id           Int       @id @default(autoincrement())
+  styleId      Int
+  style        Style     @relation(fields: [styleId], references: [id], onDelete: Cascade)
+  type         String // PROTO | FIT | PP | SMS
+  status       String    @default("REQUESTED") // REQUESTED IN_PRODUCTION SHIPPED RECEIVED APPROVED REJECTED
+  supplierId   Int?
+  supplier     Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  size         String    @default("M")
+  quantity     Int       @default(1)
+  requestedAt  DateTime  @default(now())
+  dueDate      DateTime?
+  fittingComments String @default("")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Milestone {
+  id        Int       @id @default(autoincrement())
+  styleId   Int
+  style     Style     @relation(fields: [styleId], references: [id], onDelete: Cascade)
+  name      String
+  dueDate   DateTime
+  status    String    @default("PENDING") // PENDING IN_PROGRESS DONE
+  completedAt DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model Comment {
+  id        Int      @id @default(autoincrement())
+  styleId   Int
+  style     Style    @relation(fields: [styleId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id])
+  body      String
+  createdAt DateTime @default(now())
+}
+
+model Activity {
+  id        Int      @id @default(autoincrement())
+  styleId   Int?
+  style     Style?   @relation(fields: [styleId], references: [id], onDelete: Cascade)
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+}
