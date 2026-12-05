@@ -47,6 +47,38 @@ export function verifySessionToken(token: string | undefined): SessionData | nul
   }
 }
 
+/**
+ * Purpose-scoped signed tokens (V6): short-lived HMAC tokens that are NOT
+ * sessions. Used for the 2FA pending-login step (purpose "2fa") and the
+ * Google OAuth state/nonce cookie (purpose "google"). A token minted for
+ * one purpose never verifies for another.
+ */
+export function createPurposeToken(purpose: string, data: Record<string, unknown>, ttlMs: number): string {
+  const payload = Buffer.from(JSON.stringify({ purpose, ...data, exp: Date.now() + ttlMs })).toString("base64url");
+  return `${payload}.${sign(payload)}`;
+}
+
+export function verifyPurposeToken<T extends Record<string, unknown>>(token: string | undefined, purpose: string): T | null {
+  if (!token) return null;
+  const [payload, sig] = token.split(".");
+  if (!payload || !sig) return null;
+  const expected = sign(payload);
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    if (data.purpose !== purpose) return null;
+    if (typeof data.exp !== "number" || Date.now() > data.exp) return null;
+    return data as T;
+  } catch {
+    return null;
+  }
+}
+
+export const PENDING_2FA_COOKIE = "stylecore_pending_2fa";
+export const GOOGLE_STATE_COOKIE = "stylecore_google_state";
+
 export async function getCurrentUser() {
   const store = await cookies();
   const session = verifySessionToken(store.get(COOKIE)?.value);

@@ -24,7 +24,7 @@ export default async function SamplesPage({
   const [samples, styles, suppliers] = await Promise.all([
     prisma.sample.findMany({
       where: { ...(status ? { status } : {}), style: { orgId: user.orgId } },
-      include: { style: true, supplier: true },
+      include: { style: true, supplier: true, measurements: { select: { result: true } } },
       orderBy: [{ dueDate: "asc" }, { createdAt: "desc" }],
     }),
     prisma.style.findMany({ where: { orgId: user.orgId }, orderBy: { styleNumber: "asc" } }),
@@ -147,7 +147,15 @@ export default async function SamplesPage({
                               className="w-52 rounded-md border border-slate-200 px-2 py-1 text-xs"
                             />
                           </form>
-                          <div className="mt-1.5"><StatusBadge status={s.status} /></div>
+                          <div className="mt-1.5 flex items-center gap-1.5">
+                            <StatusBadge status={s.status} />
+                            {s.measurements.length > 0 && (
+                              <span className="text-xs text-slate-500">
+                                Measurements:{" "}
+                                <StatusBadge status={s.measurements.every((m) => m.result === "PASS") ? "PASS" : "FAIL"} />
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-5 py-3">
                           <div className="w-64">

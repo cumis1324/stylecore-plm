@@ -100,7 +100,10 @@ export default async function SuppliersPage({
               {s.notes && <p className="mt-3 flex-1 text-sm leading-relaxed text-slate-600">{s.notes}</p>}
               <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
                 <span>{s._count.materials} material(s) · {s._count.samples} sample(s)</span>
-                <Link href={`/suppliers?edit=${s.id}`} className="font-medium text-indigo-600 hover:underline">Edit</Link>
+                <span className="flex gap-3">
+                  <Link href={`/suppliers/${s.id}`} className="font-medium text-indigo-600 hover:underline">Scorecard</Link>
+                  <Link href={`/suppliers?edit=${s.id}`} className="font-medium text-indigo-600 hover:underline">Edit</Link>
+                </span>
               </div>
             </Card>
           ))}

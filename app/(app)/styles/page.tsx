@@ -5,6 +5,7 @@ import { fmtDate, money, SEASONS, STYLE_STATUSES, STYLE_STATUS_LABELS } from "@/
 import { bomTotal } from "@/lib/activity";
 import { Card, PageHeader, PrimaryLink, StatusBadge, inputCls } from "@/components/ui";
 import { bulkStylesAction } from "@/app/actions/styles";
+import { importStylesAction } from "@/app/actions/imports";
 import { requirePermission } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Styles" };
@@ -13,10 +14,10 @@ export const dynamic = "force-dynamic";
 export default async function StylesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; status?: string; season?: string; archived?: string; error?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; season?: string; archived?: string; error?: string; importReport?: string; importError?: string }>;
 }) {
   const user = await requirePermission("STYLES", "VIEW");
-  const { q = "", status = "", season = "", archived = "", error = "" } = await searchParams;
+  const { q = "", status = "", season = "", archived = "", error = "", importReport = "", importError = "" } = await searchParams;
   const showArchived = archived === "1";
   const styles = await prisma.style.findMany({
     where: {
@@ -63,6 +64,24 @@ export default async function StylesPage({
           </div>
         }
       />
+
+      {importError && (
+        <div className="mb-4 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700 ring-1 ring-inset ring-rose-200">Import failed: {importError}</div>
+      )}
+      {importReport && (
+        <div className="mb-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-700 ring-1 ring-inset ring-emerald-200">{importReport}</div>
+      )}
+      <Card className="mb-5 p-5">
+        <h2 className="mb-1 text-sm font-semibold text-slate-900">Import styles from CSV</h2>
+        <p className="mb-3 text-xs text-slate-500">
+          Header row required: <span className="font-mono">styleNumber,name,brand,season,category,status,targetPrice,description</span> (status, targetPrice and description optional; status defaults to Concept).
+          Rows with a duplicate style number, an invalid status or price, or beyond your plan&apos;s style limit are skipped — a validation report is shown after import.
+        </p>
+        <form action={importStylesAction} className="flex flex-wrap items-center gap-3">
+          <input name="file" type="file" accept=".csv,text/csv" required className="text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3.5 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-slate-700" />
+          <button type="submit" className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">Import CSV</button>
+        </form>
+      </Card>
 
       <Card className="mb-5 p-4">
         <form className="flex flex-wrap items-end gap-3" method="get">

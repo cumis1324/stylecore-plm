@@ -30,6 +30,7 @@ export function StatusBadge({ status }: { status: string }) {
     SHIPPED: { tone: "violet", label: "Shipped" },
     RECEIVED: { tone: "amber", label: "Received" },
     APPROVED: { tone: "green", label: "Approved" },
+    APPLIED: { tone: "green", label: "Applied" },
     REJECTED: { tone: "red", label: "Rejected" },
     PENDING: { tone: "slate", label: "Pending" },
     IN_PROGRESS: { tone: "amber", label: "In Progress" },

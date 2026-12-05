@@ -47,6 +47,23 @@
 - **Plans, Limits & Billing** — every organization runs on a plan (Starter / Growth / Enterprise). User and style limits are enforced server-side with clear upgrade messages — never a crash. `/settings/billing` shows the current plan, live usage vs. limits, a plan comparison, and a manual upgrade-request flow (requests are reviewed and activated by the StyleCore team; **no payment is processed in the app**).
 - **Tenant Branding** — `/settings/organization`: organization name, industry, country, website, timezone, a brand color applied as the sidebar accent (CSS variable), and a logo upload shown in the sidebar.
 - **User Guide (in-app)** — `/guide` summarizes the essentials and links the complete [User Guide](docs/USER-GUIDE.md).
+- **Sample Measurement Evaluation** — enter actual measurements per tech-pack point on a sample; the app compares each point against spec ± tolerance, marks PASS/FAIL per point, and rolls up an overall measurement result shown on the sample.
+- **Email Notifications** — notifications (approvals, sample status, mentions, plan upgrades) are mirrored to email via SMTP when `SMTP_*` is configured in the environment; without SMTP they stay in-app only.
+- **Two-Factor Authentication** — TOTP authenticator-app 2FA, self-service enrollment with QR at `/settings/security`; login asks for the code when enabled.
+- **Google Sign-In** — optional "Continue with Google" (OIDC) when `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` are configured; matches existing accounts by email, no auto-provisioning.
+- **Per-Organization API Keys & Webhooks** — admins manage multiple API keys per organization (hashed at rest, shown once) and webhooks for `style.created`, `style.status_changed`, `sample.status_changed`, `po.created` — HMAC-signed deliveries with a delivery log, managed at `/settings/api`.
+- **OpenAPI Documentation** — machine-readable spec at `/api/openapi.json` and a browsable endpoint reference at `/api-docs`.
+- **Global Search** — the header search finds styles, materials, suppliers, samples and purchase orders across your organization with grouped results at `/search`.
+- **@Mentions** — mentioning a teammate in a style comment notifies them in their inbox; mentions render highlighted.
+- **iCal Export** — subscribe to your critical path: `/api/calendar.ics` exports all milestones as an iCalendar feed.
+- **Styles CSV Import** — bulk-create styles from CSV with a per-row validation report (duplicates, invalid values, plan-limit aware), alongside the materials import.
+- **Tech Pack Excel Export** — one-click `.xlsx` tech pack (Style Info, BOM, Measurements sheets) next to the print/PDF view.
+- **Supplier Scorecards** — each supplier gets a live composite score from on-time samples, quality pass rate, PO delivery performance and rating.
+- **Season Carryover** — roll a season forward from the line plan: styles are copied into the target season as Concepts with BOM and variants, ready for redevelopment.
+- **Change Requests (ECR)** — formal engineering change requests at `/change-requests` with a review workflow; style status and target-price changes apply automatically on approval, other changes are tracked and marked applied by the team.
+- **Installable PWA** — web app manifest + service worker with an offline fallback page; install StyleCore to your home screen.
+
+See [docs/CENTRIC-GAP-ANALYSIS.md](docs/CENTRIC-GAP-ANALYSIS.md) for a feature-by-feature comparison against Centric PLM, including what is deliberately out of scope.
 
 ## Landing page & pricing
 
@@ -60,7 +77,7 @@ New workspaces start on **Starter**; the seeded demo organization runs on **Ente
 
 ## REST API v1
 
-StyleCore exposes a JSON REST API under `/api/v1/` for integrations. Every request must carry the API key in the `x-api-key` header; the key is configured with the `API_KEY` environment variable (`.env.example` ships the documented demo key `sc-dev-key-12345`). Requests without a valid key receive `401` JSON. List endpoints support `?limit=` and `?offset=` pagination and return `{ data, total, limit, offset }`.
+StyleCore exposes a JSON REST API under `/api/v1/` for integrations. Every request must carry an API key in the `x-api-key` header: either the deployment-wide key from the `API_KEY` environment variable (`.env.example` ships the documented demo key `sc-dev-key-12345`) or a per-organization key created by an admin at `/settings/api` (org keys are stored hashed, shown once, and can be revoked). Requests without a valid key receive `401` JSON. List endpoints support `?limit=` and `?offset=` pagination and return `{ data, total, limit, offset }`. The full spec is served at `/api/openapi.json` with a browsable reference at `/api-docs`. Organizations can also register **webhooks** (at `/settings/api`) to receive HMAC-signed event deliveries.
 
 ```bash
 # List styles (paginated)
@@ -304,14 +321,18 @@ docker-compose.yml  App + PostgreSQL 16 stack
 |---|
 | ![Settings](docs/screenshots/settings.png) |
 
+| Global search | Change requests |
+|---|---|
+| ![Global search](docs/screenshots/search.png) | ![Change requests](docs/screenshots/change-requests.png) |
+
 ## Documentation
 
 - [User Guide](docs/USER-GUIDE.md) — getting started, every module, roles & permissions, REST API, backup and deployment.
 - [Product One-Pager](docs/PRODUCT-ONE-PAGER.md) — the sales summary: problem, solution, features, pricing and target customers.
+- [Centric Gap Analysis](docs/CENTRIC-GAP-ANALYSIS.md) — feature-by-feature comparison against Centric PLM with honest scope notes.
 
 ## Roadmap
 
-- Outbound email delivery for inbox notifications (SMTP)
 - Barcode / QR labels per SKU for sample-room scanning
 - SSO / SAML and SCIM provisioning for enterprise identity providers
 - Custom domains per organization

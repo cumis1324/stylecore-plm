@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { assertPermission } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
+import { fireWebhook } from "@/lib/webhooks";
 
 function num(v: FormDataEntryValue | null, fallback = 0): number {
   const n = parseFloat(String(v ?? ""));
@@ -43,6 +44,10 @@ export async function createPoAction(formData: FormData) {
     },
   });
   await logActivity(styleId, user.id, "PO_CREATED", `${po.poNumber} issued — ${po.quantity} units`);
+  await fireWebhook(user.orgId, "po.created", {
+    id: po.id, poNumber: po.poNumber, styleId: po.styleId, supplierId: po.supplierId,
+    quantity: po.quantity, unitPrice: po.unitPrice, status: po.status,
+  });
   revalidatePath("/orders");
   revalidatePath("/line-plan");
   revalidatePath("/portal");

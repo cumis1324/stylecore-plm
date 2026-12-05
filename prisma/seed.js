@@ -22,6 +22,8 @@ async function main() {
   await prisma.workflowTemplate.deleteMany();
   await prisma.activity.deleteMany();
   await prisma.comment.deleteMany();
+  await prisma.sampleMeasurement.deleteMany();
+  await prisma.changeRequest.deleteMany();
   await prisma.measurement.deleteMany();
   await prisma.techPack.deleteMany();
   await prisma.milestone.deleteMany();
@@ -58,10 +60,10 @@ async function main() {
   });
 
   const DEFAULT_PERMISSIONS = {
-    ADMIN: { STYLES: "EDIT", MATERIALS: "EDIT", SAMPLES: "EDIT", SUPPLIERS: "EDIT", ORDERS: "EDIT", QUALITY: "EDIT", BOARDS: "EDIT", REPORTS: "EDIT", SETTINGS: "EDIT" },
-    MERCHANDISER: { STYLES: "EDIT", MATERIALS: "EDIT", SAMPLES: "EDIT", SUPPLIERS: "EDIT", ORDERS: "EDIT", QUALITY: "EDIT", BOARDS: "EDIT", REPORTS: "VIEW", SETTINGS: "VIEW" },
-    DESIGNER: { STYLES: "EDIT", MATERIALS: "VIEW", SAMPLES: "EDIT", SUPPLIERS: "VIEW", ORDERS: "VIEW", QUALITY: "EDIT", BOARDS: "EDIT", REPORTS: "VIEW", SETTINGS: "VIEW" },
-    SUPPLIER: { STYLES: "NONE", MATERIALS: "NONE", SAMPLES: "NONE", SUPPLIERS: "NONE", ORDERS: "NONE", QUALITY: "NONE", BOARDS: "NONE", REPORTS: "NONE", SETTINGS: "NONE" },
+    ADMIN: { STYLES: "EDIT", MATERIALS: "EDIT", SAMPLES: "EDIT", SUPPLIERS: "EDIT", ORDERS: "EDIT", QUALITY: "EDIT", BOARDS: "EDIT", REPORTS: "EDIT", SETTINGS: "EDIT", CHANGE_REQUESTS: "EDIT" },
+    MERCHANDISER: { STYLES: "EDIT", MATERIALS: "EDIT", SAMPLES: "EDIT", SUPPLIERS: "EDIT", ORDERS: "EDIT", QUALITY: "EDIT", BOARDS: "EDIT", REPORTS: "VIEW", SETTINGS: "VIEW", CHANGE_REQUESTS: "EDIT" },
+    DESIGNER: { STYLES: "EDIT", MATERIALS: "VIEW", SAMPLES: "EDIT", SUPPLIERS: "VIEW", ORDERS: "VIEW", QUALITY: "EDIT", BOARDS: "EDIT", REPORTS: "VIEW", SETTINGS: "VIEW", CHANGE_REQUESTS: "VIEW" },
+    SUPPLIER: { STYLES: "NONE", MATERIALS: "NONE", SAMPLES: "NONE", SUPPLIERS: "NONE", ORDERS: "NONE", QUALITY: "NONE", BOARDS: "NONE", REPORTS: "NONE", SETTINGS: "NONE", CHANGE_REQUESTS: "NONE" },
   };
   async function seedPermissions(orgId) {
     for (const [role, modules] of Object.entries(DEFAULT_PERMISSIONS)) {
@@ -260,6 +262,33 @@ async function main() {
   for (const [tpId, rows] of measurements) {
     for (const [point, s, m, l, tol] of rows) {
       await prisma.measurement.create({ data: { techPackId: tpId, point, sizeS: s, sizeM: m, sizeL: l, tolerance: tol } });
+    }
+  }
+
+  // --- V6: sample measurement evaluations for AN-2601 (size M specs) ---
+  const tp1Points = await prisma.measurement.findMany({ where: { techPackId: tp1.id }, orderBy: { id: "asc" } });
+  const an2601Samples = await prisma.sample.findMany({ where: { styleId: styles["AN-2601"].id } });
+  const sampleActuals = {
+    // FIT sample: waist out of tolerance → overall FAIL
+    FIT: { "Bust (size M)": 88.2, "Waist": 70.9, "Hip": 94.1, "Body length (HPS)": 120.4, "Strap length": 34.6 },
+    // PROTO sample: every point inside tolerance → overall PASS
+    PROTO: { "Bust (size M)": 87.8, "Waist": 70.2, "Hip": 93.8, "Body length (HPS)": 119.5, "Strap length": 35.1 },
+  };
+  for (const sample of an2601Samples) {
+    const actuals = sampleActuals[sample.type];
+    if (!actuals) continue;
+    for (const point of tp1Points) {
+      const actual = actuals[point.point];
+      if (actual === undefined) continue;
+      const spec = parseFloat(point.sizeM);
+      const tol = Math.abs(parseFloat(String(point.tolerance).replace("±", "")) || 0);
+      await prisma.sampleMeasurement.create({
+        data: {
+          sampleId: sample.id, measurementId: point.id, pointName: point.point, sizeLabel: sample.size,
+          specValue: spec, tolerance: tol, actualValue: actual,
+          result: Math.abs(actual - spec) <= tol ? "PASS" : "FAIL",
+        },
+      });
     }
   }
 
@@ -597,6 +626,37 @@ async function main() {
       data: { boardId: board.id, styleId: s.id, position: byStatus[s.status]++ },
     });
   }
+
+  // --- V6: change requests (one PENDING, one auto-applied, one approved-manual) ---
+  await prisma.changeRequest.create({
+    data: {
+      orgId: demoOrg.id, entityType: "STYLE", entityId: styles["AN-2602"].id,
+      entityLabel: "AN-2602 — Double-Breasted Wool Blazer", changeType: "TARGET_PRICE",
+      field: "Target price (USD)", currentValue: "249", proposedValue: "239",
+      reason: "Wool twill quote came in above plan; a $239 retail keeps the margin target if costing round 2 lands.",
+      status: "PENDING", requestedById: merch.id,
+    },
+  });
+  await prisma.changeRequest.create({
+    data: {
+      orgId: demoOrg.id, entityType: "STYLE", entityId: styles["SB-2603"].id,
+      entityLabel: "SB-2603 — Essential Organic Poplin Shirt", changeType: "TARGET_PRICE",
+      field: "Target price (USD)", currentValue: "65", proposedValue: "69",
+      reason: "Core-range price alignment with the SS26 price architecture.",
+      status: "APPLIED", requestedById: merch.id, reviewedById: admin.id,
+      reviewNote: "Approved and applied automatically.", appliedAt: d(-2),
+    },
+  });
+  await prisma.changeRequest.create({
+    data: {
+      orgId: demoOrg.id, entityType: "SUPPLIER", entityId: supShenzhen.id,
+      entityLabel: "Shenzhen Bright Trims Co.", changeType: "OTHER",
+      field: "Trim lead time", currentValue: "5 days", proposedValue: "4 days",
+      reason: "Factory confirmed a faster trim line on the weekly call; record needs updating.",
+      status: "APPROVED", requestedById: designer.id, reviewedById: admin.id,
+      reviewNote: "Agreed — applied manually by the team in the supplier record.",
+    },
+  });
 
   // --- Second organization (multi-tenancy isolation proof) ---
   const org2 = await prisma.organization.create({

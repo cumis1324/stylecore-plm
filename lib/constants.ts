@@ -137,6 +137,21 @@ export const MATERIAL_ORDER_STATUS_LABELS: Record<string, string> = {
   CANCELLED: "Cancelled",
 };
 
+export const CR_ENTITY_TYPES = ["STYLE", "SUPPLIER", "MATERIAL", "PO"] as const;
+export const CR_ENTITY_LABELS: Record<string, string> = {
+  STYLE: "Style",
+  SUPPLIER: "Supplier",
+  MATERIAL: "Material",
+  PO: "Purchase Order",
+};
+export const CR_CHANGE_TYPES = ["STATUS", "TARGET_PRICE", "OTHER"] as const;
+export const CR_CHANGE_TYPE_LABELS: Record<string, string> = {
+  STATUS: "Status change",
+  TARGET_PRICE: "Target price change",
+  OTHER: "Other change",
+};
+export const CR_STATUSES = ["PENDING", "APPROVED", "APPLIED", "REJECTED"] as const;
+
 export const CURRENCIES = [
   { code: "USD", name: "US Dollar", symbol: "$" },
   { code: "EUR", name: "Euro", symbol: "€" },

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { addBomLineAction, deleteBomLineAction, addCommentAction } from "@/app/actions/styles";
-import { updateSampleAction } from "@/app/actions/samples";
+import { updateSampleAction, saveSampleMeasurementsAction } from "@/app/actions/samples";
 import { createMilestoneAction, updateMilestoneStatusAction, deleteMilestoneAction } from "@/app/actions/milestones";
 import { addColorAction, deleteColorAction, addSizeAction, deleteSizeAction, toggleVariantAction } from "@/app/actions/variants";
 import { createScenarioAction, deleteScenarioAction, createRfqAction } from "@/app/actions/costing";
@@ -26,6 +26,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { requirePermission } from "@/lib/permissions";
 import { styleSustainability, compositionBreakdown } from "@/lib/sustainability";
 import Attachments from "@/components/Attachments";
+import MentionText from "@/components/MentionText";
+import { specForSize, parseTolerance, overallResult, type PointResult } from "@/lib/measurements";
 import { Badge, Card, Field, PageHeader, PrimaryLink, StatusBadge, inputCls } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -50,14 +52,14 @@ export default async function StyleDetailPage({
   const { id } = await params;
   const { bomColor, uploadError, uploaded } = await searchParams;
   const styleId = Number(id);
-  const [style, materials, suppliers, approvals, versions, attachments, packaging, displayCurrency, rates] = await Promise.all([
+  const [style, materials, suppliers, approvals, versions, attachments, packaging, displayCurrency, rates, orgUsers] = await Promise.all([
     prisma.style.findFirst({
       where: { id: styleId, orgId: user.orgId },
       include: {
         bomLines: { include: { material: true }, orderBy: { createdAt: "asc" } },
-        samples: { include: { supplier: true }, orderBy: { createdAt: "desc" } },
+        samples: { include: { supplier: true, measurements: { orderBy: { id: "asc" } } }, orderBy: { createdAt: "desc" } },
         milestones: { orderBy: { dueDate: "asc" } },
-        techPack: true,
+        techPack: { include: { measurements: { orderBy: { id: "asc" } } } },
         comments: { include: { user: true }, orderBy: { createdAt: "desc" } },
         activities: { include: { user: true }, orderBy: { createdAt: "desc" }, take: 20 },
         colors: { orderBy: { id: "asc" } },
@@ -79,6 +81,7 @@ export default async function StyleDetailPage({
     }),
     getDisplayCurrency(),
     getRates(user.orgId),
+    prisma.user.findMany({ where: { orgId: user.orgId, active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
   if (!style) notFound();
   const sustainability = styleSustainability(style.bomLines);
@@ -535,6 +538,70 @@ export default async function StyleDetailPage({
                   <StatusBadge status={s.status} />
                   {s.fittingComments && <p className="text-xs italic text-slate-500">“{s.fittingComments}”</p>}
                 </div>
+                {(() => {
+                  const tpPoints = style.techPack?.measurements ?? [];
+                  const measured = new Map(s.measurements.map((m) => [m.measurementId, m]));
+                  const overall = overallResult(s.measurements.map((m) => m.result as PointResult));
+                  return (
+                    <div className="mt-2 rounded-lg bg-slate-50 p-3">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                        <span>Measurement evaluation (size {s.size})</span>
+                        {overall && <StatusBadge status={overall} />}
+                        {s.measurements.length > 0 && (
+                          <span className="font-normal text-slate-400">
+                            {s.measurements.filter((m) => m.result === "PASS").length}/{s.measurements.length} points in tolerance
+                          </span>
+                        )}
+                      </div>
+                      {tpPoints.length === 0 ? (
+                        <p className="mt-1 text-xs text-slate-500">No tech-pack measurement points for this style yet.</p>
+                      ) : (
+                        <form action={saveSampleMeasurementsAction} className="mt-2">
+                          <input type="hidden" name="sampleId" value={s.id} />
+                          <table className="w-full text-left text-xs">
+                            <thead>
+                              <tr className="text-slate-400">
+                                <th className="py-1 font-medium">Point</th>
+                                <th className="py-1 font-medium">Spec</th>
+                                <th className="py-1 font-medium">Tol ±</th>
+                                <th className="py-1 font-medium">Actual</th>
+                                <th className="py-1 font-medium">Result</th>
+                              </tr>
+                            </thead>
+    <tbody>
+                              {tpPoints.map((p) => {
+                                const spec = specForSize(p, s.size);
+                                const entry = measured.get(p.id);
+                                return (
+                                  <tr key={p.id} className="border-t border-slate-100">
+                                    <td className="py-1 pr-2 text-slate-700">{p.point}</td>
+                                    <td className="py-1 pr-2 text-slate-500">{spec ?? "—"}</td>
+                                    <td className="py-1 pr-2 text-slate-500">{parseTolerance(p.tolerance)}</td>
+                                    <td className="py-1 pr-2">
+                                      <input type="hidden" name="measurementId" value={p.id} />
+                                      <input
+                                        name="actual"
+                                        type="number"
+                                        step="0.1"
+                                        defaultValue={entry ? entry.actualValue : ""}
+                                        placeholder="—"
+                                        className="w-20 rounded-md border border-slate-200 px-1.5 py-0.5 text-xs"
+                                      />
+                                    </td>
+                                    <td className="py-1">{entry ? <StatusBadge status={entry.result} /> : <span className="text-slate-400">not measured</span>}</td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                          <button type="submit" className="mt-2 rounded-md bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-700">
+                            Save measurements
+                          </button>
+                        </form>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             ))}
             {style.samples.length === 0 && <p className="px-5 py-6 text-sm text-slate-500">No samples yet. Request one from the Samples page.</p>}
@@ -766,14 +833,14 @@ export default async function StyleDetailPage({
                 <div className="text-xs text-slate-400">
                   <span className="font-medium text-slate-700">{c.user.name}</span> · <Badge tone="slate">{c.user.role}</Badge> · {fmtDate(c.createdAt)}
                 </div>
-                <p className="mt-1 text-sm text-slate-700">{c.body}</p>
+                <p className="mt-1 text-sm text-slate-700"><MentionText body={c.body} users={orgUsers} /></p>
               </div>
             ))}
             {style.comments.length === 0 && <p className="px-5 py-6 text-sm text-slate-500">No comments yet.</p>}
           </div>
           <form action={addCommentAction} className="border-t border-slate-100 p-5">
             <input type="hidden" name="styleId" value={style.id} />
-            <textarea name="body" required rows={2} placeholder="Add a comment — fitting notes, supplier updates, decisions…" className={inputCls} />
+            <textarea name="body" required rows={2} placeholder="Add a comment — fitting notes, supplier updates, decisions… Tip: @name notifies a teammate." className={inputCls} />
             <button type="submit" className="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">
               Post comment
             </button>

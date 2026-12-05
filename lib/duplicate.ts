@@ -8,7 +8,22 @@ import { logActivity } from "./activity";
  * (with measurements). Samples, POs and history are not copied.
  * Returns the new style, or null when the source does not exist.
  */
-export async function duplicateStyle(srcId: number, userId: number, orgId?: number) {
+export interface DuplicateOpts {
+  /** Target season for the copy (season carryover). Defaults to the source season. */
+  season?: string;
+  /**
+   * Style number for the copy. Defaults to "<number>-COPY" (then -COPY2…).
+   * When given, collisions get a "-C1", "-C2"… suffix until unique in the org
+   * (styleNumber is unique per org, across all seasons).
+   */
+  styleNumber?: string;
+  /** Name for the copy. Defaults to "<name> (copy)". */
+  name?: string;
+  /** Activity-log detail override. */
+  activityDetail?: string;
+}
+
+export async function duplicateStyle(srcId: number, userId: number, orgId?: number, opts: DuplicateOpts = {}) {
   const src = await prisma.style.findFirst({
     where: { id: srcId, ...(orgId ? { orgId } : {}) },
     include: {
@@ -20,20 +35,30 @@ export async function duplicateStyle(srcId: number, userId: number, orgId?: numb
   });
   if (!src) return null;
 
-  let candidate = `${src.styleNumber}-COPY`;
-  let n = 2;
-  while (await prisma.style.findFirst({ where: { orgId: src.orgId, styleNumber: candidate } })) {
-    candidate = `${src.styleNumber}-COPY${n}`;
-    n++;
+  let candidate: string;
+  if (opts.styleNumber) {
+    candidate = opts.styleNumber;
+    let n = 1;
+    while (await prisma.style.findFirst({ where: { orgId: src.orgId, styleNumber: candidate } })) {
+      candidate = `${opts.styleNumber}-C${n}`;
+      n++;
+    }
+  } else {
+    candidate = `${src.styleNumber}-COPY`;
+    let n = 2;
+    while (await prisma.style.findFirst({ where: { orgId: src.orgId, styleNumber: candidate } })) {
+      candidate = `${src.styleNumber}-COPY${n}`;
+      n++;
+    }
   }
 
   const copy = await prisma.style.create({
     data: {
       orgId: src.orgId,
       styleNumber: candidate,
-      name: `${src.name} (copy)`,
+      name: opts.name ?? `${src.name} (copy)`,
       brand: src.brand,
-      season: src.season,
+      season: opts.season ?? src.season,
       category: src.category,
       status: "CONCEPT",
       description: src.description,
@@ -91,6 +116,6 @@ export async function duplicateStyle(srcId: number, userId: number, orgId?: numb
     await prisma.techPack.create({ data: { styleId: copy.id } });
   }
 
-  await logActivity(copy.id, userId, "STYLE_CREATED", `Duplicated from ${src.styleNumber} (template copy)`);
+  await logActivity(copy.id, userId, "STYLE_CREATED", opts.activityDetail ?? `Duplicated from ${src.styleNumber} (template copy)`);
   return copy;
 }

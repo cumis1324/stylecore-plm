@@ -1,18 +1,19 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { checkApiKey, pagination, pageMeta } from "@/lib/api";
-import { styleJson, getApiOrg } from "@/lib/apiv1";
+import { pagination, pageMeta } from "@/lib/api";
+import { styleJson, authenticateApiRequest } from "@/lib/apiv1";
+import { fireWebhook } from "@/lib/webhooks";
 import { checkStyleLimit } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  if (!checkApiKey(request)) return NextResponse.json({ error: "Invalid or missing API key" }, { status: 401 });
+  const auth = await authenticateApiRequest(request);
+  if (!auth) return NextResponse.json({ error: "Invalid or missing API key" }, { status: 401 });
   const url = new URL(request.url);
   const { limit, offset } = pagination(url);
   const status = url.searchParams.get("status") || undefined;
-  const org = await getApiOrg();
-  if (!org) return NextResponse.json({ error: "No organization configured for API" }, { status: 404 });
+  const org = auth.org;
   const where = { orgId: org.id, ...(status ? { status } : {}) };
   const [total, styles] = await Promise.all([
     prisma.style.count({ where }),
@@ -28,7 +29,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!checkApiKey(request)) return NextResponse.json({ error: "Invalid or missing API key" }, { status: 401 });
+  const auth = await authenticateApiRequest(request);
+  if (!auth) return NextResponse.json({ error: "Invalid or missing API key" }, { status: 401 });
   let body: Record<string, unknown>;
   try {
     body = (await request.json()) as Record<string, unknown>;
@@ -40,8 +42,7 @@ export async function POST(request: Request) {
   if (!styleNumber || !name) {
     return NextResponse.json({ error: "styleNumber and name are required" }, { status: 422 });
   }
-  const org = await getApiOrg();
-  if (!org) return NextResponse.json({ error: "No organization configured for API" }, { status: 404 });
+  const org = auth.org;
   const exists = await prisma.style.findUnique({
     where: { orgId_styleNumber: { orgId: org.id, styleNumber } },
   });
@@ -70,5 +71,8 @@ export async function POST(request: Request) {
     include: { bomLines: true },
   });
   await prisma.techPack.create({ data: { styleId: style.id } });
+  await fireWebhook(org.id, "style.created", {
+    id: style.id, styleNumber: style.styleNumber, name: style.name, status: style.status,
+  });
   return NextResponse.json({ data: styleJson(style) }, { status: 201 });
 }

@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { notificationEmailHtml, sendEmail } from "./email";
 
 export interface NotifyInput {
   type: string;
@@ -23,8 +24,44 @@ export async function notifyUsers(userIds: number[], input: NotifyInput): Promis
         dedupeKey: input.dedupeKey ?? "",
       })),
     });
+    // V6: mirror the notification to email (fire-and-forget; skipped when
+    // SMTP is not configured, and failures never break the main flow).
+    void emailUsers(ids, input).catch(() => {});
   } catch {
     // notifications must never break the main flow
+  }
+}
+
+/** Best-effort email copy of a notification for each target user that has an email address. */
+async function emailUsers(userIds: number[], input: NotifyInput): Promise<void> {
+  const users = await prisma.user.findMany({
+    where: { id: { in: userIds }, active: true },
+    select: { email: true },
+  });
+  const { html, text } = notificationEmailHtml({ title: input.title, body: input.body, link: input.link });
+  for (const u of users) {
+    if (!u.email) continue;
+    void sendEmail({ to: u.email, subject: input.title, html, text }).catch(() => {});
+  }
+}
+
+/**
+ * Notify users @mentioned in a comment (V6). One MENTION notification per
+ * mentioned user, deduped per comment via dedupeKey so re-saves never
+ * double-notify. Never throws (delegates to notifyUsers).
+ */
+export async function notifyMentions(
+  userIds: number[],
+  input: { commentId: number; styleLabel: string; authorName: string; excerpt: string; styleId: number }
+): Promise<void> {
+  for (const userId of [...new Set(userIds)]) {
+    await notifyUsers([userId], {
+      type: "MENTION",
+      title: `${input.authorName} mentioned you in a comment`,
+      body: `${input.styleLabel}: ${input.excerpt}`,
+      link: `/styles/${input.styleId}`,
+      dedupeKey: `mention-comment-${input.commentId}-${userId}`,
+    });
   }
 }
 

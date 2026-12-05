@@ -7,6 +7,8 @@ import { requireUser } from "@/lib/auth";
 import { assertPermission } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
 import { notifyRoles } from "@/lib/notify";
+import { fireWebhook } from "@/lib/webhooks";
+import { evaluatePoint, overallResult, parseTolerance, specForSize, type PointResult } from "@/lib/measurements";
 
 export async function createSampleAction(formData: FormData) {
   const user = await requireUser();
@@ -69,9 +71,69 @@ export async function updateSampleAction(formData: FormData) {
       user.id,
       user.orgId
     );
+    await fireWebhook(user.orgId, "sample.status_changed", {
+      id: existing.id, styleId: existing.styleId, type: existing.type,
+      previousStatus: existing.status, status: newStatus,
+    });
   }
   revalidatePath("/samples");
   revalidatePath(`/styles/${existing.styleId}`);
+}
+
+/**
+ * Save measured values for a sample against its style's tech-pack points.
+ * Form arrays: measurementId[], actual[] (blank actual = point not measured).
+ * Spec + tolerance are re-derived server-side from the tech pack for the
+ * sample's size, so the stored snapshot always matches the current spec.
+ * Existing entries for the sample are replaced.
+ */
+export async function saveSampleMeasurementsAction(formData: FormData) {
+  const user = await requireUser();
+  await assertPermission(user, "SAMPLES", "EDIT");
+  const sampleId = Number(formData.get("sampleId"));
+  const sample = await prisma.sample.findUnique({
+    where: { id: sampleId },
+    include: { style: { include: { techPack: { include: { measurements: true } } } } },
+  });
+  if (!sample || sample.style.orgId !== user.orgId) throw new Error("Sample not found");
+  const points = sample.style.techPack?.measurements ?? [];
+  const actuals = formData.getAll("actual").map(String);
+  const ids = formData.getAll("measurementId").map(String);
+
+  const results: PointResult[] = [];
+  const rows: {
+    measurementId: number; pointName: string; specValue: number; tolerance: number; actualValue: number; result: PointResult;
+  }[] = [];
+  for (let i = 0; i < ids.length; i++) {
+    const raw = (actuals[i] ?? "").trim();
+    if (raw === "") continue;
+    const actual = parseFloat(raw);
+    if (!Number.isFinite(actual)) continue;
+    const point = points.find((p) => p.id === Number(ids[i]));
+    if (!point) continue;
+    const spec = specForSize(point, sample.size);
+    if (spec === null) continue;
+    const tolerance = parseTolerance(point.tolerance);
+    const result = evaluatePoint(spec, tolerance, actual);
+    results.push(result);
+    rows.push({ measurementId: point.id, pointName: point.point, specValue: spec, tolerance, actualValue: actual, result });
+  }
+
+  await prisma.sampleMeasurement.deleteMany({ where: { sampleId } });
+  for (const r of rows) {
+    await prisma.sampleMeasurement.create({
+      data: { sampleId, sizeLabel: sample.size, ...r },
+    });
+  }
+  const overall = overallResult(results);
+  await logActivity(
+    sample.styleId,
+    user.id,
+    "SAMPLE_MEASURED",
+    `${sample.type} sample measurements saved: ${rows.length} point(s)${overall ? `, overall ${overall}` : ""} (${rows.filter((r) => r.result === "FAIL").length} failed)`
+  );
+  revalidatePath("/samples");
+  revalidatePath(`/styles/${sample.styleId}`);
 }
 
 export async function deleteSampleAction(formData: FormData) {

@@ -75,6 +75,14 @@ export default async function CalendarPage() {
       <PageHeader
         title="Critical Path / Calendar"
         subtitle={`${milestones.length} milestones across all styles — ${overdue.length} overdue, ${upcoming.length} upcoming, ${done.length} done.`}
+        action={
+          <a
+            href="/api/calendar.ics"
+            className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+          >
+            ↓ Export iCalendar (.ics)
+          </a>
+        }
       />
 
       <Card className="mb-6 p-5">

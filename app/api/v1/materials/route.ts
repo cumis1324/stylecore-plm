@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { checkApiKey, pagination, pageMeta } from "@/lib/api";
-import { getApiOrg } from "@/lib/apiv1";
+import { pagination, pageMeta } from "@/lib/api";
+import { authenticateApiRequest } from "@/lib/apiv1";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  if (!checkApiKey(request)) return NextResponse.json({ error: "Invalid or missing API key" }, { status: 401 });
+  const auth = await authenticateApiRequest(request);
+  if (!auth) return NextResponse.json({ error: "Invalid or missing API key" }, { status: 401 });
   const url = new URL(request.url);
   const { limit, offset } = pagination(url);
-  const org = await getApiOrg();
-  if (!org) return NextResponse.json({ data: [], meta: pageMeta(0, limit, offset) });
+  const org = auth.org;
   const [total, materials] = await Promise.all([
     prisma.material.count({ where: { orgId: org.id } }),
     prisma.material.findMany({ where: { orgId: org.id }, include: { supplier: true }, orderBy: { code: "asc" }, take: limit, skip: offset }),

@@ -43,7 +43,17 @@ export default async function TechPackPage({ params }: { params: Promise<{ id: s
         <PageHeader
           title={`Tech Pack — ${style.styleNumber} · v${tp?.version ?? 1}`}
           subtitle="Specification sheet for sampling and production. Every save increments the version and stores a snapshot. Use Print / Save as PDF to share with suppliers."
-          action={<PrintButton />}
+          action={
+            <div className="flex gap-2">
+              <a
+                href={`/api/export/techpack/${style.id}`}
+                className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+              >
+                Export Excel
+              </a>
+              <PrintButton />
+            </div>
+          }
         />
       </div>
 

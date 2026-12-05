@@ -26,6 +26,9 @@ model Organization {
 
   upgradeRequests UpgradeRequest[]
 
+  apiKeys  ApiKey[]
+  webhooks Webhook[]
+
   users             User[]
   suppliers         Supplier[]
   materials         Material[]
@@ -42,6 +45,7 @@ model Organization {
   workflowTemplates WorkflowTemplate[]
   currencyRates     CurrencyRate[]
   permissions       RolePermission[]
+  changeRequests    ChangeRequest[]
 }
 
 /** V5: manual-billing upgrade request (no online payment processing). */
@@ -83,10 +87,57 @@ model User {
   supplier     Supplier?    @relation("SupplierUsers", fields: [supplierId], references: [id], onDelete: SetNull)
   createdAt    DateTime     @default(now())
 
+  // V6: TOTP two-factor authentication
+  totpSecret  String?
+  totpEnabled Boolean @default(false)
+
   comments      Comment[]
   activities    Activity[]
   notifications Notification[]
   preference    UserPreference?
+  apiKeys       ApiKey[]
+}
+
+/** V6: per-organization REST API key. Only the SHA-256 hash is stored. */
+model ApiKey {
+  id          Int          @id @default(autoincrement())
+  orgId       Int
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name        String
+  keyHash     String       @unique // sha256 hex of the plaintext key
+  keyPrefix   String // display prefix, e.g. "sk_live_ab12cd34"
+  createdById Int?
+  createdBy   User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime     @default(now())
+}
+
+/** V6: outbound webhook subscription for one organization. */
+model Webhook {
+  id        Int          @id @default(autoincrement())
+  orgId     Int
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  url       String
+  events    String // comma-separated event names, e.g. "style.created,po.created"
+  secret    String // HMAC-SHA256 signing secret
+  active    Boolean      @default(true)
+  createdAt DateTime     @default(now())
+
+  deliveries WebhookDelivery[]
+}
+
+/** V6: one delivery attempt of a webhook event. */
+model WebhookDelivery {
+  id           Int      @id @default(autoincrement())
+  webhookId    Int
+  webhook      Webhook  @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  event        String
+  payload      Json
+  status       String // SUCCESS | FAILED
+  responseCode Int?
+  error        String   @default("")
+  createdAt    DateTime @default(now())
 }
 
 model Supplier {
@@ -403,6 +454,8 @@ model Measurement {
   sizeM      String   @default("")
   sizeL      String   @default("")
   tolerance  String   @default("±0.5")
+
+  sampleMeasurements SampleMeasurement[]
 }
 
 model Sample {
@@ -420,6 +473,27 @@ model Sample {
   fittingComments String    @default("")
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
+
+  measurements SampleMeasurement[]
+}
+
+/** V6: one measured point on a physical sample, evaluated against the tech-pack spec. */
+model SampleMeasurement {
+  id            Int         @id @default(autoincrement())
+  sampleId      Int
+  sample        Sample      @relation(fields: [sampleId], references: [id], onDelete: Cascade)
+  measurementId Int?
+  measurement   Measurement? @relation(fields: [measurementId], references: [id], onDelete: SetNull)
+  pointName     String // snapshot of the measurement point name
+  sizeLabel     String      @default("M") // size the spec value was taken from
+  specValue     Float
+  tolerance     Float // absolute ± tolerance in the same unit as specValue
+  actualValue   Float
+  result        String // PASS | FAIL — |actual − spec| ≤ tolerance
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@unique([sampleId, measurementId])
 }
 
 model Milestone {
@@ -456,6 +530,28 @@ model Activity {
   action     String
   detail     String        @default("")
   createdAt  DateTime      @default(now())
+}
+
+/** V6: engineering change request against a style / supplier / material / PO. */
+model ChangeRequest {
+  id            Int          @id @default(autoincrement())
+  orgId         Int
+  org           Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  entityType    String // STYLE | SUPPLIER | MATERIAL | PO
+  entityId      Int
+  entityLabel   String       @default("")
+  changeType    String // STATUS | TARGET_PRICE | OTHER
+  field         String       @default("") // human-readable field name, e.g. "Status"
+  currentValue  String       @default("")
+  proposedValue String       @default("")
+  reason        String       @default("")
+  status        String       @default("PENDING") // PENDING | APPROVED | APPLIED | REJECTED
+  requestedById Int?
+  reviewedById  Int?
+  reviewNote    String       @default("")
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  appliedAt     DateTime?
 }
 
 /**

@@ -14,6 +14,7 @@ const STAFF_NAV = [
   { href: "/orders", label: "Purchase Orders", icon: "▣" },
   { href: "/material-orders", label: "Material Orders", icon: "▧" },
   { href: "/line-plan", label: "Line Plan", icon: "▥" },
+  { href: "/change-requests", label: "Change Requests", icon: "⇄" },
   { href: "/suppliers", label: "Suppliers", icon: "⚑" },
   { href: "/calendar", label: "Critical Path", icon: "◷" },
   { href: "/reports", label: "Reports", icon: "▨" },
@@ -65,7 +66,18 @@ export default function Sidebar({ user, unreadCount = 0, orgName, org }: { user:
           )}
         </div>
       </div>
-      <nav className="mt-6 flex-1 space-y-1 px-3">
+      {user.role !== "SUPPLIER" && (
+        <form action="/search" method="get" className="px-4 pt-4">
+          <input
+            type="search"
+            name="q"
+            placeholder="Search styles, materials, POs…"
+            aria-label="Global search"
+            className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
+          />
+        </form>
+      )}
+      <nav className="mt-4 flex-1 space-y-1 px-3">
         {nav.map((item) => (
           <Link
             key={item.href}

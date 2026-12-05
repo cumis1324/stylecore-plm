@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
 import { PLAN_ORDER, platformOrgSlug } from "@/lib/plans";
+import { notifyUsers } from "@/lib/notify";
 
 async function requireAdmin() {
   const user = await requireUser();
@@ -54,11 +55,27 @@ export async function decideUpgradeRequestAction(formData: FormData) {
     await logActivity(null, admin.id, "UPGRADE_APPROVED", `Plan for "${req!.org.name}" upgraded to ${req!.requestedPlan}`, {
       orgId: req!.orgId, entityType: "UPGRADE_REQUEST", entityId: id,
     });
+    if (req!.requestedById) {
+      await notifyUsers([req!.requestedById], {
+        type: "UPGRADE_DECIDED",
+        title: `Plan upgrade approved: ${req!.org.name} is now on ${req!.requestedPlan}`,
+        body: `Your upgrade request for "${req!.org.name}" was approved. The ${req!.requestedPlan} plan is active now.`,
+        link: "/settings/billing",
+      });
+    }
   } else if (decision === "REJECT") {
     await prisma.upgradeRequest.update({ where: { id }, data: { status: "REJECTED", decidedAt: new Date() } });
     await logActivity(null, admin.id, "UPGRADE_REJECTED", `Upgrade request from "${req!.org.name}" rejected`, {
       orgId: req!.orgId, entityType: "UPGRADE_REQUEST", entityId: id,
     });
+    if (req!.requestedById) {
+      await notifyUsers([req!.requestedById], {
+        type: "UPGRADE_DECIDED",
+        title: `Plan upgrade request not approved for ${req!.org.name}`,
+        body: `Your request to move "${req!.org.name}" to the ${req!.requestedPlan} plan was not approved. Contact the StyleCore team if you have questions.`,
+        link: "/settings/billing",
+      });
+    }
   }
   revalidatePath("/settings/billing");
   redirect("/settings/billing?saved=1");

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
-import { upsertLinePlanAction, deleteLinePlanAction } from "@/app/actions/lineplan";
+import { upsertLinePlanAction, deleteLinePlanAction, carryoverSeasonAction } from "@/app/actions/lineplan";
 import { money, BRANDS, SEASONS } from "@/lib/constants";
 import { Badge, Card, Field, PageHeader, inputCls } from "@/components/ui";
 import { requirePermission } from "@/lib/permissions";
@@ -17,8 +17,13 @@ function Bar({ pct, tone }: { pct: number; tone: string }) {
   );
 }
 
-export default async function LinePlanPage() {
+export default async function LinePlanPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ coCopied?: string; coSkipped?: string; coFrom?: string; coTo?: string; coDetail?: string; coError?: string }>;
+}) {
   const user = await requirePermission("STYLES", "VIEW");
+  const sp = await searchParams;
   const [plans, styles, pos] = await Promise.all([
     prisma.linePlan.findMany({ where: { orgId: user.orgId }, orderBy: [{ season: "asc" }, { brand: "asc" }] }),
     prisma.style.findMany({ where: { orgId: user.orgId }, select: { id: true, season: true, brand: true } }),
@@ -95,6 +100,53 @@ export default async function LinePlanPage() {
           <Card className="p-8 text-center text-sm text-slate-500">No line plans yet — create the first one below.</Card>
         )}
       </div>
+
+      {sp.coError && (
+        <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-5 py-3 text-sm text-rose-700">{sp.coError}</div>
+      )}
+      {sp.coCopied !== undefined && (
+        <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm text-emerald-800">
+          Season carryover {sp.coFrom} → {sp.coTo}: copied <strong>{sp.coCopied}</strong> style(s), skipped{" "}
+          <strong>{sp.coSkipped ?? "0"}</strong>.
+          {sp.coDetail && <div className="mt-1 text-xs text-emerald-700">Skipped: {sp.coDetail}</div>}
+        </div>
+      )}
+
+      <Card className="mt-6">
+        <h2 className="border-b border-slate-100 px-5 py-4 text-sm font-semibold text-slate-900">Season carryover</h2>
+        <p className="border-b border-slate-100 px-5 py-2.5 text-sm text-slate-500">
+          Deep-copy a season&apos;s styles into a new season as fresh Concept styles — BOM, colors, sizes, SKUs and
+          tech pack carry over; samples, milestones and approvals start clean. Style numbers are kept where
+          possible (a -C1 suffix is added on collision). Your plan&apos;s style limit applies.
+        </p>
+        <form action={carryoverSeasonAction} className="grid grid-cols-2 gap-3 p-5 md:grid-cols-5">
+          <Field label="Source line plan (optional)">
+            <select name="linePlanId" className={inputCls}>
+              <option value="">— Use season / brand below —</option>
+              {plans.map((p) => <option key={p.id} value={p.id}>{p.season} — {p.brand}</option>)}
+            </select>
+          </Field>
+          <Field label="Source season">
+            <select name="sourceSeason" className={inputCls}>
+              {SEASONS.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </Field>
+          <Field label="Source brand">
+            <select name="sourceBrand" className={inputCls}>
+              <option value="">All brands</option>
+              {BRANDS.map((b) => <option key={b} value={b}>{b}</option>)}
+            </select>
+          </Field>
+          <Field label="Target season">
+            <select name="targetSeason" className={inputCls}>
+              {SEASONS.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </Field>
+          <div className="flex items-end">
+            <button type="submit" className="w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">Carry over styles</button>
+          </div>
+        </form>
+      </Card>
 
       <Card className="mt-6">
         <h2 className="border-b border-slate-100 px-5 py-4 text-sm font-semibold text-slate-900">Create / update line plan</h2>

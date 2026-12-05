@@ -37,9 +37,11 @@ export default async function SettingsPage() {
             <Link href="/settings/permissions" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Permissions</Link>
             <Link href="/settings/audit" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Audit log</Link>
             <Link href="/settings/backup" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Backup &amp; restore</Link>
+            <Link href="/settings/api" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">API keys &amp; webhooks</Link>
           </>
         )}
         <Link href="/settings/password" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Change password</Link>
+        <Link href="/settings/security" className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Security (2FA)</Link>
       </div>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">

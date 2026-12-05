@@ -4,7 +4,11 @@ import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { createSessionToken, getCurrentUser, SESSION_COOKIE } from "@/lib/auth";
+import {
+  createPurposeToken, createSessionToken, getCurrentUser, verifyPurposeToken,
+  PENDING_2FA_COOKIE, SESSION_COOKIE,
+} from "@/lib/auth";
+import { verifyTotp } from "@/lib/totp";
 import { logActivity } from "@/lib/activity";
 import { passwordPolicyMessage } from "@/lib/password";
 import { seedDefaultPermissions } from "@/lib/permissions";
@@ -53,9 +57,43 @@ export async function loginAction(formData: FormData) {
   if (user.failedLogins !== 0 || user.lockedUntil) {
     await prisma.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
   }
+  // V6: when TOTP 2FA is enabled, the password step only issues a
+  // short-lived pending token — the full session starts after the code
+  // is verified on /login/verify. Applies to every role, incl. SUPPLIER.
+  if (user.totpEnabled && user.totpSecret) {
+    const store = await cookies();
+    store.set(PENDING_2FA_COOKIE, createPurposeToken("2fa", { uid: user.id }, 10 * 60 * 1000), {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 10 * 60,
+    });
+    redirect("/login/verify");
+  }
   await startSession(user);
   await logActivity(null, user.id, "LOGIN", `${user.name} signed in`, { orgId: user.orgId, entityType: "USER", entityId: user.id });
   redirect(user.role === "SUPPLIER" ? "/portal" : "/");
+}
+
+/** Complete a pending 2FA login: verify the TOTP code, then start the real session. */
+export async function verifyTwoFactorAction(formData: FormData) {
+  const store = await cookies();
+  const pending = verifyPurposeToken<{ uid: number }>(store.get(PENDING_2FA_COOKIE)?.value, "2fa");
+  if (!pending) redirect("/login?error=Your+two-factor+sign-in+expired.+Sign+in+again.");
+  const user = await prisma.user.findUnique({ where: { id: pending!.uid } });
+  if (!user || !user.active || !user.totpEnabled || !user.totpSecret) {
+    store.delete(PENDING_2FA_COOKIE);
+    redirect("/login?error=Two-factor+sign-in+is+no+longer+available+for+this+account.");
+  }
+  const code = String(formData.get("code") || "");
+  if (!verifyTotp(user!.totpSecret!, code)) {
+    redirect("/login/verify?error=That+code+is+not+valid.+Check+your+authenticator+app+and+try+again.");
+  }
+  store.delete(PENDING_2FA_COOKIE);
+  await startSession(user!);
+  await logActivity(null, user!.id, "LOGIN_2FA", `${user!.name} completed two-factor sign-in`, { orgId: user!.orgId, entityType: "USER", entityId: user!.id });
+  redirect(user!.role === "SUPPLIER" ? "/portal" : "/");
 }
 
 export async function logoutAction() {

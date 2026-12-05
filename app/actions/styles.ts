@@ -8,6 +8,9 @@ import { assertPermission } from "@/lib/permissions";
 import { logActivity } from "@/lib/activity";
 import { duplicateStyle } from "@/lib/duplicate";
 import { checkStyleLimit } from "@/lib/plans";
+import { extractMentions } from "@/lib/mentions";
+import { notifyMentions } from "@/lib/notify";
+import { fireWebhook } from "@/lib/webhooks";
 
 function parseDate(v: FormDataEntryValue | null): Date | null {
   const s = String(v || "").trim();
@@ -37,6 +40,9 @@ export async function createStyleAction(formData: FormData) {
   });
   await prisma.techPack.create({ data: { styleId: style.id } });
   await logActivity(style.id, user.id, "STYLE_CREATED", `Style ${style.styleNumber} created`);
+  await fireWebhook(user.orgId, "style.created", {
+    id: style.id, styleNumber: style.styleNumber, name: style.name, status: style.status,
+  });
   revalidatePath("/styles");
   redirect(`/styles/${style.id}`);
 }
@@ -68,6 +74,10 @@ export async function updateStyleAction(formData: FormData) {
   await logActivity(id, user.id, "STYLE_UPDATED", `Style ${style.styleNumber} updated`);
   if (existing.status !== newStatus) {
     await logActivity(id, user.id, "STATUS_CHANGED", `Status changed ${existing.status} → ${newStatus}`);
+    await fireWebhook(user.orgId, "style.status_changed", {
+      id: style.id, styleNumber: style.styleNumber, name: style.name,
+      previousStatus: existing.status, status: newStatus,
+    });
   }
   revalidatePath(`/styles/${id}`);
   revalidatePath("/styles");
@@ -203,8 +213,23 @@ export async function addCommentAction(formData: FormData) {
   if (!style) throw new Error("Style not found");
   const body = String(formData.get("body") || "").trim();
   if (!body) return;
-  await prisma.comment.create({ data: { styleId, userId: user.id, body } });
+  const comment = await prisma.comment.create({ data: { styleId, userId: user.id, body } });
   await logActivity(styleId, user.id, "COMMENT_ADDED", body.slice(0, 120));
+  // @mentions: notify mentioned org users (excluding the author)
+  const orgUsers = await prisma.user.findMany({
+    where: { orgId: user.orgId, active: true },
+    select: { id: true, name: true },
+  });
+  const mentioned = extractMentions(body, orgUsers).filter((id) => id !== user.id);
+  if (mentioned.length > 0) {
+    await notifyMentions(mentioned, {
+      commentId: comment.id,
+      styleLabel: `${style.styleNumber} — ${style.name}`,
+      authorName: user.name,
+      excerpt: body.slice(0, 140),
+      styleId,
+    });
+  }
   revalidatePath(`/styles/${styleId}`);
 }
 

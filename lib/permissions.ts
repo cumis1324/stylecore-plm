@@ -12,6 +12,7 @@ export const PERMISSION_MODULES = [
   "BOARDS",
   "REPORTS",
   "SETTINGS",
+  "CHANGE_REQUESTS",
 ] as const;
 
 export type PermissionModule = (typeof PERMISSION_MODULES)[number];
@@ -27,6 +28,7 @@ export const MODULE_LABELS: Record<PermissionModule, string> = {
   BOARDS: "Boards",
   REPORTS: "Reports",
   SETTINGS: "Settings",
+  CHANGE_REQUESTS: "Change Requests",
 };
 
 const LEVEL_RANK: Record<PermissionLevel, number> = { NONE: 0, VIEW: 1, EDIT: 2 };
@@ -36,18 +38,22 @@ export const DEFAULT_PERMISSIONS: Record<string, Record<PermissionModule, Permis
   ADMIN: {
     STYLES: "EDIT", MATERIALS: "EDIT", SAMPLES: "EDIT", SUPPLIERS: "EDIT",
     ORDERS: "EDIT", QUALITY: "EDIT", BOARDS: "EDIT", REPORTS: "EDIT", SETTINGS: "EDIT",
+    CHANGE_REQUESTS: "EDIT",
   },
   MERCHANDISER: {
     STYLES: "EDIT", MATERIALS: "EDIT", SAMPLES: "EDIT", SUPPLIERS: "EDIT",
     ORDERS: "EDIT", QUALITY: "EDIT", BOARDS: "EDIT", REPORTS: "VIEW", SETTINGS: "VIEW",
+    CHANGE_REQUESTS: "EDIT",
   },
   DESIGNER: {
     STYLES: "EDIT", MATERIALS: "VIEW", SAMPLES: "EDIT", SUPPLIERS: "VIEW",
     ORDERS: "VIEW", QUALITY: "EDIT", BOARDS: "EDIT", REPORTS: "VIEW", SETTINGS: "VIEW",
+    CHANGE_REQUESTS: "VIEW",
   },
   SUPPLIER: {
     STYLES: "NONE", MATERIALS: "NONE", SAMPLES: "NONE", SUPPLIERS: "NONE",
     ORDERS: "NONE", QUALITY: "NONE", BOARDS: "NONE", REPORTS: "NONE", SETTINGS: "NONE",
+    CHANGE_REQUESTS: "NONE",
   },
 };
 
