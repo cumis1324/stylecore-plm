@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: stylecore
+          POSTGRES_PASSWORD: stylecore-ci-password
+          POSTGRES_DB: stylecore
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U stylecore -d stylecore"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://stylecore:stylecore-ci-password@localhost:5432/stylecore
+      SESSION_SECRET: ci-session-secret
+      API_KEY: sc-dev-key-12345
+      API_ORG_SLUG: stylecore-demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate Prisma client
+        run: npx prisma generate
+      - name: Unit tests
+        run: npm test
+      - name: Apply migrations and seed (smoke)
+        run: |
+          npx prisma migrate deploy
+          npx prisma db seed
+      - name: Build
+        run: npm run build
+      - name: Lint
+        run: npm run lint
