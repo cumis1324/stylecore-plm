@@ -137,7 +137,7 @@ export default async function OrdersPage() {
           );
         })}
         {pos.length === 0 && (
-          <Card className="p-8 text-center text-sm text-slate-500">No purchase orders yet — create the first one below.</Card>
+          <Card className="p-8 text-center text-sm text-slate-500">No purchase orders yet. Create the first one below.</Card>
         )}
       </div>
 

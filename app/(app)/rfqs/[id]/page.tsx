@@ -100,7 +100,7 @@ export default async function RfqDetailPage({ params }: { params: Promise<{ id: 
                 </tr>
               ))}
               {rfq.quotes.length === 0 && (
-                <tr><td colSpan={7} className="px-5 py-6 text-center text-slate-500">No quotes yet — record the first quote below, or suppliers can submit from the vendor portal.</td></tr>
+                <tr><td colSpan={7} className="px-5 py-6 text-center text-slate-500">No quotes yet. Record the first quote below, or suppliers can submit from the vendor portal.</td></tr>
               )}
             </tbody>
           </table>

@@ -100,7 +100,7 @@ export default async function LinePlanPage({
           );
         })}
         {plans.length === 0 && (
-          <Card className="p-8 text-center text-sm text-slate-500">No line plans yet — create the first one below.</Card>
+          <Card className="p-8 text-center text-sm text-slate-500">No line plans yet. Create the first one below.</Card>
         )}
       </div>
 

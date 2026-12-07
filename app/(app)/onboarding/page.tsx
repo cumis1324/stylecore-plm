@@ -27,7 +27,7 @@ export default async function OnboardingPage() {
       <Card className="mb-6 p-5">
         <div className="mb-2 flex items-center justify-between">
           <span className="text-sm font-semibold text-slate-900">
-            {state.complete ? "Setup complete — your workspace is ready" : `${state.doneCount} of ${state.total} steps complete`}
+            {state.complete ? "Setup complete. Your workspace is ready" : `${state.doneCount} of ${state.total} steps complete`}
           </span>
           <span className="text-sm font-bold text-emerald-600">{state.pct}%</span>
         </div>

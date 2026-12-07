@@ -88,7 +88,7 @@ export default async function TechPackPage({ params }: { params: Promise<{ id: s
 
         <h3 className="mb-2 mt-2 text-sm font-semibold uppercase tracking-wide text-slate-700">Construction details</h3>
         <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
-          {tp?.construction || "No construction details recorded yet — add them in the editor below."}
+          {tp?.construction || "No construction details recorded yet. Add them in the editor below."}
         </p>
 
         <h3 className="mb-2 mt-5 text-sm font-semibold uppercase tracking-wide text-slate-700">Care instructions</h3>

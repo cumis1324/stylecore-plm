@@ -7,7 +7,7 @@ import { getLocale } from "@/lib/locale-server";
 export const metadata: Metadata = {
   title: { default: "StyleCore PLM", template: "%s · StyleCore PLM" },
   description:
-    "StyleCore PLM — a full-stack Product Lifecycle Management web app for fashion & garment development: styles, BOM costing, tech packs, samples, suppliers and critical path.",
+    "PLM software for fashion brands and garment manufacturers. Manage styles, BOM costing, tech packs, samples, supplier quotes and production tracking in one workspace.",
   manifest: "/manifest.webmanifest",
 };
 

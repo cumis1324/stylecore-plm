@@ -105,7 +105,7 @@ export default async function QualityPage() {
                 );
               })}
               {items.length === 0 && (
-                <tr><td colSpan={8} className="px-5 py-8 text-center text-slate-500">No quality items yet — create the first one below.</td></tr>
+                <tr><td colSpan={8} className="px-5 py-8 text-center text-slate-500">No quality items yet. Create the first one below.</td></tr>
               )}
             </tbody>
           </table>

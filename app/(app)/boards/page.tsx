@@ -88,7 +88,7 @@ export default async function BoardsPage() {
           ))}
           {boards.length === 0 && (
             <Card className="p-8 text-center text-sm text-slate-500 sm:col-span-2">
-              No boards yet — create the first range board on the left.
+              No boards yet. Create the first range board using the form on the left.
             </Card>
           )}
         </div>

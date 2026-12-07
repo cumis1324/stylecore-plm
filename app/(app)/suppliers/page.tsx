@@ -111,7 +111,7 @@ export default async function SuppliersPage({
             </Card>
           ))}
           {suppliers.length === 0 && (
-            <Card className="p-8 text-center text-slate-500 sm:col-span-2">No suppliers yet — add the first one.</Card>
+            <Card className="p-8 text-center text-slate-500 sm:col-span-2">No suppliers yet. Add your first factory, mill or trim vendor.</Card>
           )}
         </div>
       </div>

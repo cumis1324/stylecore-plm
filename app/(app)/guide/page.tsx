@@ -11,7 +11,7 @@ const DOC_URL = "https://github.com/cumis1324/stylecore-plm/blob/main/docs/USER-
 const SECTIONS: { title: string; body: string; links?: { href: string; label: string }[] }[] = [
   {
     title: "Getting started",
-    body: "New workspace? Work through the setup checklist — organization profile, first supplier, material, style and sample, then invite your team. Progress is detected from your real data.",
+    body: "New workspace? Work through the setup checklist: organization profile, first supplier, material, style and sample, then invite your team. Progress is detected from your real data.",
     links: [{ href: "/onboarding", label: "Open the setup guide" }],
   },
   {
@@ -42,12 +42,12 @@ const SECTIONS: { title: string; body: string; links?: { href: string; label: st
   },
   {
     title: "Roles & the vendor portal",
-    body: "Admins manage users and a role × module permission matrix (None / View / Edit). Supplier users sign in to a restricted portal showing only their own samples, RFQs and orders — enforced server-side, not just hidden in the UI.",
+    body: "Admins manage users and a role × module permission matrix (None / View / Edit). Supplier users sign in to a restricted portal that shows only their own samples, RFQs and orders, enforced on the server.",
     links: [{ href: "/settings/permissions", label: "Permission matrix" }],
   },
   {
     title: "Plans & billing",
-    body: "Every workspace runs on a plan (Starter, Growth, Enterprise) with enforced user and style limits. Usage and upgrade requests live under Plan & billing — upgrades are reviewed manually by the StyleCore team, no payment is taken in the app.",
+    body: "Every workspace runs on a plan (Starter, Growth, Enterprise) with enforced user and style limits. Usage and upgrade requests live under Plan & billing. Upgrades are reviewed by the StyleCore team; no payment is taken in the app.",
     links: [{ href: "/settings/billing", label: "Plan & billing" }],
   },
   {
@@ -67,7 +67,7 @@ export default async function GuidePage() {
     <div className="max-w-4xl">
       <PageHeader
         title={t(locale, "page.guide.title")}
-        subtitle="The essentials of working in StyleCore PLM. The complete guide — every module, the API reference and deployment — is in the documentation."
+        subtitle="The essentials of working in StyleCore PLM. Every module, the API reference and deployment are covered in the full documentation."
         action={
           <a
             href={DOC_URL}
@@ -97,7 +97,7 @@ export default async function GuidePage() {
         ))}
       </div>
       <p className="mt-6 text-sm text-slate-500">
-        Selling StyleCore to your team or management? The{" "}
+        Need the short version for your team or management? The{" "}
         <a href="https://github.com/cumis1324/stylecore-plm/blob/main/docs/PRODUCT-ONE-PAGER.md" target="_blank" rel="noreferrer" className="font-medium text-indigo-600 hover:underline">
           product one-pager
         </a>{" "}

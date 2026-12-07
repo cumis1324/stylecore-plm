@@ -1,6 +1,6 @@
 # StyleCore PLM
 
-## Product development for fashion and garment teams — without the spreadsheet chaos.
+## Product development for fashion and garment teams, in one workspace instead of scattered spreadsheets.
 
 ---
 
@@ -9,12 +9,12 @@
 Most SME fashion and garment teams still develop products in spreadsheets, email threads, and chat messages. The result is predictable:
 
 - **No single source of truth.** The BOM lives in one spreadsheet, costs in another, fit comments in an email nobody can find. Nobody knows which version is current.
-- **Costs discovered too late.** Material waste, freight, and duty are estimated — or forgotten — so margin problems surface at production, when they are most expensive to fix.
+- **Costs discovered too late.** Material waste, freight, and duty are estimated or forgotten, so margin problems surface at production, when they are most expensive to fix.
 - **Samples and deadlines slip silently.** Proto, fit, and PP rounds are tracked from memory. Overdue milestones are noticed after the ex-factory date is already at risk.
-- **Suppliers work in the dark — or see too much.** Factories are chased by email for quotes and WIP updates, while shared folders expose internal costing to everyone.
-- **Enterprise PLM is out of reach.** Legacy enterprise suites are priced and implemented for global corporations: long rollouts, per-module licensing, and budgets SME teams simply do not have.
+- **Suppliers work in the dark, or see too much.** Factories are chased by email for quotes and WIP updates, while shared folders expose internal costing to everyone.
+- **Enterprise PLM is out of reach.** Legacy enterprise suites are priced and implemented for global corporations: long rollouts, per-module licensing, and budgets SME teams do not have.
 
-Teams do not lack effort. They lack one system built for how garment development actually works — at a price they can actually pay.
+The work itself is not the problem. Garment development needs one system built for how it actually runs, at a price SME teams can pay.
 
 ---
 
@@ -24,9 +24,9 @@ Teams do not lack effort. They lack one system built for how garment development
 
 **Concept → Development → Sample → Costing → Production → Completed**
 
-Every style carries its product master data, BOM, tech pack, variants and SKUs, samples, costing scenarios, supplier quotes, approvals, quality checks, purchase orders, and full change history — together, current, and visible to exactly the people who should see them. Suppliers join through a secure vendor portal and see only their own work.
+Every style carries its product master data, BOM, tech pack, variants and SKUs, samples, costing scenarios, supplier quotes, approvals, quality checks, purchase orders, and full change history. It stays current, and it is visible to exactly the people who should see it. Suppliers join through a secure vendor portal and see only their own work.
 
-Deploy it fast, self-host it with Docker, and start with your real season — no long implementation project.
+Self-host it with Docker and start with your real season. There is no long implementation project.
 
 ---
 
@@ -35,7 +35,7 @@ Deploy it fast, self-host it with Docker, and start with your real season — no
 ### Product Development Core
 
 - **Styles & lifecycle management** — product master with brand, season, category, target price, and a six-stage lifecycle
-- **BOM with waste % and automatic cost rollup** — waste-adjusted material costs plus labor and overhead, with live margin vs. target price; every change versioned
+- **BOM with waste % and automatic cost rollup** — waste-adjusted material costs plus labor and overhead, with live margin against target price; every change versioned
 - **Variants & SKU matrix** — colorways × sizes generate SKUs automatically (e.g. `AN-2602-NVY-M`), with per-SKU activation
 - **Tech packs** — construction, care, and graded measurements with tolerances, in a printable / PDF view, fully versioned
 - **Material & color library** — fabrics, trims, labels, and packaging with composition, pricing, supplier links, and CSV import/export
@@ -67,7 +67,7 @@ Deploy it fast, self-host it with Docker, and start with your real season — no
 ### Platform, Sustainability & Integration
 
 - **Multi-tenant & secure** — strict organization isolation enforced server-side, self-service registration, granular role × module permissions (Admin / Merchandiser / Designer / Supplier × None / View / Edit), password policy and account lockout
-- **Vendor portal** — suppliers see only their own samples, RFQs, and orders, enforced server-side — and submit quotes and WIP directly
+- **Vendor portal** — suppliers see only their own samples, RFQs, and orders (enforced server-side), and submit quotes and WIP directly
 - **Sustainability & Digital Product Passport** — BOM-weighted eco score and estimated CO2e per style, plus a QR-code passport page with composition, footprint, care, and supply-chain countries
 - **Multi-currency** — USD base with maintained FX rates and per-user display currency
 - **Report builder, CSV import/export & REST API v1** — ad-hoc reports, bulk data exchange, and API-key-authenticated integration endpoints for styles, materials, suppliers, and purchase orders
@@ -82,7 +82,7 @@ Deploy it fast, self-host it with Docker, and start with your real season — no
 - **Garment manufacturers** managing development and production for multiple customers
 - **Private-label and sourcing teams** coordinating samples, quotes, and orders across factories
 
-In short: professional garment teams who need a real PLM workflow and have been **priced out of enterprise PLM suites** — or are outgrowing spreadsheets but cannot justify an enterprise rollout.
+In short: professional garment teams who need a real PLM workflow and have been **priced out of enterprise PLM suites**, or are outgrowing spreadsheets but cannot justify an enterprise rollout.
 
 ---
 
@@ -120,8 +120,8 @@ StyleCore does not claim to replace every capability of a global enterprise suit
 2. **Load your season** — import your material library by CSV, create your first styles, and bring suppliers into the portal.
 3. **Run development in one place** — samples, costs, quotes, approvals, and orders, all tracked to delivery.
 
-**Start with a workspace today — or contact the StyleCore team to discuss the Enterprise plan and priority support.**
+**Start with a workspace today, or contact the StyleCore team to discuss the Enterprise plan and priority support.**
 
 ---
 
-*StyleCore PLM — the complete garment product lifecycle, from concept to completed production, in one workspace your whole team and your factories can actually use.*
+*StyleCore PLM: the complete garment product lifecycle, from concept to completed production, in one workspace your whole team and your factories can use.*

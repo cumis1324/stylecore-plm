@@ -8,7 +8,7 @@ import { getLocale } from "@/lib/locale-server";
 import Landing from "@/components/Landing";
 
 export const metadata: Metadata = {
-  title: { absolute: "StyleCore PLM — Product Lifecycle Management for Fashion & Garment Teams" },
+  title: { absolute: "StyleCore PLM — PLM Software for Fashion & Garment Teams" },
 };
 export const dynamic = "force-dynamic";
 

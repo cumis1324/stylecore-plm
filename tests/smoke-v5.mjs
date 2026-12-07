@@ -72,7 +72,7 @@ async function register(ctx, orgName, email, password) {
   const resp = await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
   check("anonymous / returns 200 landing", resp.status() === 200, resp.status());
   const text = await page.locator("body").innerText();
-  check("landing hero renders", /Bring every style from concept to production/i.test(text));
+  check("landing hero renders", /Every style from concept to production, in one workspace/i.test(text));
   check("landing links pricing + register", /See pricing/i.test(text) && /Create your workspace/i.test(text));
   const imgOk = await page.evaluate(async () => {
     const r = await fetch("/marketing/dashboard.png");
@@ -94,7 +94,7 @@ const demoCtx = await browser.newContext({ viewport: { width: 1440, height: 900 
 const demo = await login(demoCtx, "admin@stylecore.demo", "admin123");
 {
   const text = await demo.locator("body").innerText();
-  check("authenticated / is the dashboard (not landing)", /ACTIVE STYLES/i.test(text) && !/Bring every style/i.test(text), demo.url());
+  check("authenticated / is the dashboard (not landing)", /ACTIVE STYLES/i.test(text) && !/Every style from concept to production/i.test(text), demo.url());
 }
 await demo.goto(`${BASE}/settings/billing`, { waitUntil: "networkidle" });
 {

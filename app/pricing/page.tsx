@@ -7,7 +7,7 @@ import { getLocale } from "@/lib/locale-server";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "StyleCore PLM plans for fashion and garment teams: Starter, Growth and Enterprise.",
+  description: "PLM software pricing for fashion and garment teams: Starter Rp 499.000, Growth Rp 1.499.000, Enterprise Rp 4.999.000 per month. Every StyleCore plan includes the full workspace, with no per-module fees.",
 };
 
 const COMPARISON_VALUES: (string | boolean)[][] = [

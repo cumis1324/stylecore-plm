@@ -327,7 +327,7 @@ export default async function StyleDetailPage({
                   </form>
                 </span>
               ))}
-              {style.colors.length === 0 && <span className="text-sm text-slate-500">No colors yet.</span>}
+              {style.colors.length === 0 && <span className="text-sm text-slate-500">No colors yet. Add the first colorway.</span>}
             </div>
             <form action={addColorAction} className="mt-3 flex flex-wrap items-end gap-2">
               <input type="hidden" name="styleId" value={style.id} />
@@ -349,7 +349,7 @@ export default async function StyleDetailPage({
                   </form>
                 </span>
               ))}
-              {style.sizes.length === 0 && <span className="text-sm text-slate-500">No sizes yet.</span>}
+              {style.sizes.length === 0 && <span className="text-sm text-slate-500">No sizes yet. Add the first size.</span>}
             </div>
             <form action={addSizeAction} className="mt-3 flex items-end gap-2">
               <input type="hidden" name="styleId" value={style.id} />
@@ -448,7 +448,7 @@ export default async function StyleDetailPage({
             </table>
           </div>
         ) : (
-          <p className="px-5 py-4 text-sm text-slate-500">No costing scenarios yet — add one below to compare factory options.</p>
+          <p className="px-5 py-4 text-sm text-slate-500">No costing scenarios yet. Add one below to compare factory options.</p>
         )}
         <form action={createScenarioAction} className="grid grid-cols-2 gap-3 border-t border-slate-100 p-5 md:grid-cols-4">
           <input type="hidden" name="styleId" value={style.id} />
@@ -800,7 +800,7 @@ export default async function StyleDetailPage({
               </form>
             </div>
           ))}
-          {packaging.length === 0 && <p className="px-5 py-4 text-sm text-slate-500">No packaging items yet — add labels, hangtags and polybags below.</p>}
+          {packaging.length === 0 && <p className="px-5 py-4 text-sm text-slate-500">No packaging items yet. Add labels, hangtags and polybags below.</p>}
         </div>
         <form action={createPackagingItemAction} className="grid grid-cols-2 gap-3 border-t border-slate-100 p-5 md:grid-cols-4">
           <input type="hidden" name="styleId" value={style.id} />
@@ -888,7 +888,7 @@ export default async function StyleDetailPage({
             </li>
           ))}
           {versions.length === 0 && (
-            <li className="px-5 py-6 text-sm text-slate-500">No snapshots yet — snapshots are stored automatically when the BOM or tech pack changes.</li>
+            <li className="px-5 py-6 text-sm text-slate-500">No snapshots yet. Snapshots are stored automatically when the BOM or tech pack changes.</li>
           )}
         </ul>
       </Card>
