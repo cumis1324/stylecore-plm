@@ -48,3 +48,8 @@ next-env.d.ts
 # user uploads (style/sample photos & attachments)
 /public/uploads/*
 !/public/uploads/.gitkeep
+
+# ACS workflow assets (licensed, local only — never commit)
+/.agents/
+/.claude/
+/.acs/

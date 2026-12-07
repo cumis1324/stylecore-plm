@@ -62,6 +62,7 @@
 - **Season Carryover** — roll a season forward from the line plan: styles are copied into the target season as Concepts with BOM and variants, ready for redevelopment.
 - **Change Requests (ECR)** — formal engineering change requests at `/change-requests` with a review workflow; style status and target-price changes apply automatically on approval, other changes are tracked and marked applied by the team.
 - **Installable PWA** — web app manifest + service worker with an offline fallback page; install StyleCore to your home screen.
+- **Responsive navigation** — below the lg breakpoint the sidebar becomes a slide-in drawer (hamburger topbar, overlay, closes on navigation) so content uses the full phone screen; the current menu is always highlighted with an accent indicator, including nested pages.
 - **Bilingual UI (EN / ID)** — the full app chrome (sidebar, actions), landing and pricing pages, sign-in/registration, dashboard, module page titles and every status/type label are available in English and Bahasa Indonesia; switch instantly from the sidebar or the public header (cookie-persisted). Deep form-field labels remain English.
 - **Trade Documents** — every purchase order generates printable **Commercial Invoice**, **Packing List** and **Certificate of Origin (draft)** documents with seller/buyer letterheads, per-size lines (qty × unit price), auto-generated document numbers, and the PO's incoterm + payment terms (editable per PO).
 - **Generic ERP Connector** — `/settings/integrations`: point StyleCore at any HTTP endpoint, test the connection, and push styles and purchase orders as HMAC-signed JSON with the configured API key; every attempt is recorded in a sync log. A generic connector — not a vendor-certified SAP/Oracle/Dynamics integration.
@@ -333,6 +334,10 @@ docker-compose.yml  App + PostgreSQL 16 stack
 | Global search | Change requests |
 |---|---|
 | ![Global search](docs/screenshots/search.png) | ![Change requests](docs/screenshots/change-requests.png) |
+
+| Mobile — navigation drawer | Mobile — content full width | Active menu indicator |
+|---|---|---|
+| ![Mobile drawer](docs/screenshots/mobile-drawer.png) | ![Mobile dashboard](docs/screenshots/mobile-sidebar.png) | ![Active menu](docs/screenshots/sidebar-active.png) |
 
 ## Documentation
 

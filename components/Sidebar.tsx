@@ -1,8 +1,20 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { CSSProperties } from "react";
 import { logoutAction } from "@/app/actions/auth";
 import { t, type Locale } from "@/lib/i18n";
 import LocaleSwitcher from "@/components/LocaleSwitcher";
+
+/** Active when the current path is the item itself or a nested page under it
+ *  (e.g. /styles/3 and /styles/3/techpack both activate /styles). The root
+ *  item matches exactly only. Matching is by href, never by label text, so
+ *  it works identically in the Indonesian locale. */
+function isNavActive(pathname: string, href: string): boolean {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 const STAFF_NAV = [
   { href: "/", key: "nav.dashboard", icon: "▦" },
@@ -35,7 +47,8 @@ interface SidebarOrg {
   brandColor?: string | null;
 }
 
-export default function Sidebar({ user, unreadCount = 0, orgName, org, locale = "en" }: { user: { name: string; email: string; role: string; org?: SidebarOrg | null }; unreadCount?: number; orgName?: string; org?: SidebarOrg | null; locale?: Locale }) {
+export default function Sidebar({ user, unreadCount = 0, orgName, org, locale = "en", mobileOpen = false, onClose, onNavigate }: { user: { name: string; email: string; role: string; org?: SidebarOrg | null }; unreadCount?: number; orgName?: string; org?: SidebarOrg | null; locale?: Locale; mobileOpen?: boolean; onClose?: () => void; onNavigate?: () => void }) {
+  const pathname = usePathname() ?? "";
   const orgData = org ?? user.org ?? null;
   const orgLabel = orgName ?? orgData?.name;
   const brand = orgData?.brandColor ? orgData.brandColor : "#6366f1";
@@ -43,7 +56,7 @@ export default function Sidebar({ user, unreadCount = 0, orgName, org, locale = 
   const nav = user.role === "SUPPLIER" ? SUPPLIER_NAV : STAFF_NAV;
   return (
     <aside
-      className="print:hidden fixed inset-y-0 left-0 z-20 flex w-60 flex-col bg-slate-900 text-slate-200"
+      className={`print:hidden fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-slate-900 text-slate-200 shadow-2xl transition-transform duration-200 ease-out lg:translate-x-0 lg:shadow-none ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}
       style={{ "--brand": brand, "--brand-text": brandText } as CSSProperties}
     >
       <div className="flex items-center gap-2.5 px-5 pb-2 pt-6">
@@ -67,6 +80,16 @@ export default function Sidebar({ user, unreadCount = 0, orgName, org, locale = 
             </div>
           )}
         </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close menu"
+            className="ml-auto flex h-9 w-9 items-center justify-center rounded-lg text-lg leading-none text-slate-300 hover:bg-slate-800 hover:text-white lg:hidden"
+          >
+            ✕
+          </button>
+        )}
       </div>
       {user.role !== "SUPPLIER" && (
         <form action="/search" method="get" className="px-4 pt-4">
@@ -80,21 +103,37 @@ export default function Sidebar({ user, unreadCount = 0, orgName, org, locale = 
         </form>
       )}
       <nav className="mt-4 min-h-0 flex-1 space-y-1 overflow-y-auto px-3">
-        {nav.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 hover:text-white"
-          >
-            <span className="w-4 text-center text-slate-400">{item.icon}</span>
-            <span className="flex-1">{t(locale, item.key)}</span>
-            {item.href === "/inbox" && unreadCount > 0 && (
-              <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
-                {unreadCount}
+        {nav.map((item) => {
+          const active = isNavActive(pathname, item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
+              className={`relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-slate-800 hover:text-white ${
+                active ? "bg-slate-800 font-semibold text-white" : "font-medium text-slate-300"
+              }`}
+            >
+              {active && (
+                <span
+                  aria-hidden
+                  className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-full"
+                  style={{ backgroundColor: "var(--brand)" }}
+                />
+              )}
+              <span className="w-4 text-center" style={active ? { color: "var(--brand-text)" } : undefined}>
+                <span className={active ? "" : "text-slate-400"}>{item.icon}</span>
               </span>
-            )}
-          </Link>
-        ))}
+              <span className="flex-1">{t(locale, item.key)}</span>
+              {item.href === "/inbox" && unreadCount > 0 && (
+                <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                  {unreadCount}
+                </span>
+              )}
+            </Link>
+          );
+        })}
       </nav>
       <div className="border-t border-slate-800 px-5 py-4">
         <div className="text-sm font-medium text-white">{user.name}</div>

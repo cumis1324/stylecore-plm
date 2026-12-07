@@ -1,5 +1,7 @@
+import { cache } from "react";
 import { prisma } from "./prisma";
 import { notificationEmailHtml, sendEmail } from "./email";
+import { overdueCheckThrottle } from "./throttle";
 
 export interface NotifyInput {
   type: string;
@@ -82,26 +84,46 @@ export async function notifyRoles(roles: string[], input: NotifyInput, excludeUs
  * Deterministic overdue-milestone check (no cron): when a user loads the app,
  * create one MILESTONE_OVERDUE notification per overdue milestone they have
  * not been notified about yet (dedupeKey guards against duplicates).
+ *
+ * Performance guard (V-nav fix): this used to run its full query set on
+ * EVERY layout/page render — and twice on routes whose page also calls it.
+ * Now it is (a) wrapped in React cache() so layout + page calls within one
+ * request collapse into a single run, and (b) throttled per organization
+ * to at most one full scan per 15 minutes per server process. Behavior is
+ * otherwise unchanged apart from timing: an overdue milestone surfaces on
+ * a later scan instead of the very next render (scans are throttled
+ * org-wide while delivery is per-user, so in a multi-user org a given
+ * user may wait longer than one window — delayed, never dropped, because
+ * dedupeKey is only written when that user's notification is created).
  */
-export async function ensureOverdueMilestoneNotifications(userId: number): Promise<void> {
+export const ensureOverdueMilestoneNotifications = cache(async (userId: number): Promise<void> => {
   try {
+    const me = await prisma.user.findUnique({ where: { id: userId }, select: { orgId: true } });
+    if (!me) return;
+    const throttleKey = `org:${me.orgId}`;
+    if (overdueCheckThrottle.isThrottled(throttleKey)) return;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const me = await prisma.user.findUnique({ where: { id: userId }, select: { orgId: true } });
     const overdue = await prisma.milestone.findMany({
       where: { status: { not: "DONE" }, dueDate: { lt: today }, ...(me ? { style: { orgId: me.orgId } } : {}) },
       include: { style: true },
       orderBy: { dueDate: "asc" },
       take: 50,
     });
-    if (overdue.length === 0) return;
+    if (overdue.length === 0) {
+      overdueCheckThrottle.record(throttleKey);
+      return;
+    }
     const existing = await prisma.notification.findMany({
       where: { userId, type: "MILESTONE_OVERDUE" },
       select: { dedupeKey: true },
     });
     const seen = new Set(existing.map((n) => n.dedupeKey));
     const fresh = overdue.filter((m) => !seen.has(`overdue-milestone-${m.id}`));
-    if (fresh.length === 0) return;
+    if (fresh.length === 0) {
+      overdueCheckThrottle.record(throttleKey);
+      return;
+    }
     await prisma.notification.createMany({
       data: fresh.map((m) => ({
         userId,
@@ -112,10 +134,13 @@ export async function ensureOverdueMilestoneNotifications(userId: number): Promi
         dedupeKey: `overdue-milestone-${m.id}`,
       })),
     });
+    // Record the throttle window only after a scan that completed; a
+    // throwing scan (caught below) must not consume the window.
+    overdueCheckThrottle.record(throttleKey);
   } catch {
     // ignore
   }
-}
+});
 
 export async function unreadCount(userId: number): Promise<number> {
   try {

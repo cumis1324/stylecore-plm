@@ -74,6 +74,8 @@ check("iCal without session → 401", noAuth.status === 401, noAuth.status);
 
 // Sample measurement evaluation display (seeded: FIT sample of AN-2601 has a FAIL point)
 await page.goto(`${BASE}/samples`, { waitUntil: "networkidle" });
+// Section loading skeletons stream in first; wait for real content.
+await page.waitForFunction(() => /Measurements:/.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
 text = await page.locator("body").innerText();
 check("samples page shows measurement result", /Measurements:/.test(text) && /(Pass|Fail)/.test(text));
 

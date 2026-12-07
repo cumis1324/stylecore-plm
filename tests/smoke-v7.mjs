@@ -57,6 +57,8 @@ try {
   check("login → dashboard", page.url() === `${BASE}/`);
 
   // --- locale: EN → ID flips nav and persists ---
+  // Section loading skeletons stream in first; wait for real nav content.
+  await page.waitForFunction(() => document.body.innerText.includes("Purchase Orders"), null, { timeout: 15000 }).catch(() => {});
   let body = await page.locator("body").innerText();
   check("nav starts in English", body.includes("Purchase Orders") && body.includes("Settings"));
   await Promise.all([

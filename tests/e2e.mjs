@@ -47,6 +47,8 @@ try {
     page.locator('form:has(input[name="password"]) button[type="submit"]').click(),
   ]);
   check("login redirects to dashboard", page.url() === `${BASE}/`, page.url());
+  // Section loading skeletons stream in first; wait for real content.
+  await page.waitForFunction(() => /ACTIVE STYLES/i.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
   const dashText = await page.locator("body").innerText();
   check("dashboard shows KPIs", /ACTIVE STYLES/i.test(dashText));
 
@@ -89,6 +91,7 @@ try {
       await page.waitForTimeout(800);
     }
   }
+  await page.waitForFunction(() => /BOM|Bill of Materials/i.test(document.body.innerText), null, { timeout: 15000 }).catch(() => {});
   const detailText = await page.locator("body").innerText();
   check("BOM section with cost rollup renders", /BOM|Bill of Materials/i.test(detailText) && /Total|Unit cost/i.test(detailText));
 
@@ -104,6 +107,7 @@ try {
     await page.waitForTimeout(800);
   }
   await page.goto(styleUrl, { waitUntil: "networkidle" });
+  await page.waitForFunction(() => [...document.querySelectorAll("button")].some((b) => /Approve/i.test(b.textContent || "")), null, { timeout: 15000 }).catch(() => {});
   const approveBtn = page.locator('button:has-text("Approve")').first();
   if (await approveBtn.count()) {
     await Promise.all([

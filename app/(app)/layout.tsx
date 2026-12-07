@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { ensureOverdueMilestoneNotifications, unreadCount } from "@/lib/notify";
 import { getLocale } from "@/lib/locale-server";
-import Sidebar from "@/components/Sidebar";
+import AppShell from "@/components/AppShell";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
@@ -15,11 +15,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     unread = await unreadCount(user.id);
   }
   return (
-    <div className="min-h-screen">
-      <Sidebar user={user} unreadCount={unread} orgName={user.org?.name} locale={locale} />
-      <main className="print-area px-5 py-8 md:ml-60 md:px-10">
-        {children}
-      </main>
-    </div>
+    <AppShell user={user} unreadCount={unread} orgName={user.org?.name} locale={locale}>
+      {children}
+    </AppShell>
   );
 }
