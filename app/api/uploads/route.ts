@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import { mkdir, writeFile } from "fs/promises";
-import path from "path";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { logActivity } from "@/lib/activity";
+import { storeUpload } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -23,8 +22,9 @@ function safeName(name: string): string {
 
 /**
  * File upload endpoint (plain multipart form POST so it works from server
- * components without client JS). Stores under public/uploads/<entity>/ and
- * records an Attachment row.
+ * components without client JS). Stores via lib/storage (Vercel Blob when
+ * BLOB_READ_WRITE_TOKEN is set, local disk under public/uploads/<entity>/
+ * otherwise) and records an Attachment row.
  */
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -64,10 +64,8 @@ export async function POST(request: Request) {
 
   const dirName = entityType.toLowerCase();
   const stored = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeName(file.name)}`;
-  const dir = path.join(process.cwd(), "public", "uploads", dirName);
-  await mkdir(dir, { recursive: true });
   const buffer = Buffer.from(await file.arrayBuffer());
-  await writeFile(path.join(dir, stored), buffer);
+  const url = await storeUpload({ entityDir: dirName, storedName: stored, buffer, contentType: mime });
 
   const attachment = await prisma.attachment.create({
     data: {
@@ -76,7 +74,7 @@ export async function POST(request: Request) {
       entityId,
       kind: mime.startsWith("image/") ? "PHOTO" : "DOCUMENT",
       filename: file.name,
-      url: `/uploads/${dirName}/${stored}`,
+      url,
       mime,
       size: file.size,
       uploadedById: user.id,

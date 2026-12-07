@@ -189,9 +189,12 @@ Environment variables (see `.env.example`):
 | `SESSION_SECRET` | Signs the session cookie — use a long random value in production |
 | `API_KEY` | REST API v1 key (`x-api-key` header) |
 | `API_ORG_SLUG` | Slug of the organization served by REST API v1 (defaults to the first organization) |
+| `BLOB_READ_WRITE_TOKEN` | Optional — enables Vercel Blob upload storage (auto-set on Vercel when a Blob store is connected; leave unset for disk storage) |
 | `POSTGRES_PASSWORD` | Database password used by `docker-compose.yml` |
 
 Uploaded files live in the `uploads` Docker volume; database files in `pgdata`.
+
+**Uploads on Vercel:** serverless filesystems are read-only/ephemeral, so uploads there are stored in [Vercel Blob](https://vercel.com/docs/storage/vercel-blob) instead of disk. Connect a Blob store to the Vercel project (Storage → Create → Blob, private access) — Vercel sets `BLOB_READ_WRITE_TOKEN` automatically and uploads switch to Blob with no code change. The store stays private: files are served back through the app's own `/uploads` route behind session authentication, exactly like disk-backed uploads. On Docker/VPS (and local dev) the token stays unset and uploads use the `uploads` volume / local disk as above.
 
 ## Security
 
